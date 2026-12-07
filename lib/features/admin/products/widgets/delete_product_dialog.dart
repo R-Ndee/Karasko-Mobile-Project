@@ -3,17 +3,14 @@ import 'package:flutter/material.dart';
 import '../../../../core/constants/themes/color_constants.dart';
 import '../../../../core/constants/themes/size_constants.dart';
 import '../../../../core/constants/themes/typography_constants.dart';
-import '../models/admin_product.dart';
+import '../../../../models/product.dart';
 
 class DeleteProductDialog extends StatelessWidget {
-  final AdminProduct product;
+  final Product product;
 
-  const DeleteProductDialog({
-    super.key,
-    required this.product,
-  });
+  const DeleteProductDialog({super.key, required this.product});
 
-  static Future<bool?> show(BuildContext context, AdminProduct product) {
+  static Future<bool?> show(BuildContext context, Product product) {
     return showDialog<bool>(
       context: context,
       builder: (_) => DeleteProductDialog(product: product),
@@ -26,9 +23,7 @@ class DeleteProductDialog extends StatelessWidget {
 
     return Dialog(
       backgroundColor: BaseColor.white,
-      shape: RoundedRectangleBorder(
-        borderRadius: BorderRadius.circular(20),
-      ),
+      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(20)),
       child: Padding(
         padding: const EdgeInsets.all(BaseSize.s24),
         child: Column(
@@ -72,7 +67,8 @@ class DeleteProductDialog extends StatelessWidget {
                     ),
                   ),
                   const TextSpan(
-                    text: '? Produk yang dihapus tidak dapat dikembalikan.',
+                    text:
+                        '? Produk yang dihapus dari Firestore tidak dapat dikembalikan.',
                   ),
                 ],
               ),
@@ -88,9 +84,7 @@ class DeleteProductDialog extends StatelessWidget {
                       padding: const EdgeInsets.symmetric(
                         vertical: BaseSize.s14,
                       ),
-                      side: const BorderSide(
-                        color: Color(0xFFE0E2DC),
-                      ),
+                      side: const BorderSide(color: Color(0xFFE0E2DC)),
                       shape: RoundedRectangleBorder(
                         borderRadius: BorderRadius.circular(12),
                       ),

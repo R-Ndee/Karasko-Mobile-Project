@@ -1,11 +1,10 @@
-﻿
 import 'dart:async';
 
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
 import '../../../../models/cart_item.dart';
-import '../../../../models/order_model.dart';
+import '../../../../providers/auth_provider.dart';
 import '../../../../providers/cart_provider.dart';
 import '../../../../providers/order_provider.dart';
 import 'payment_success_screen.dart';
@@ -36,8 +35,10 @@ class _PaymentScreenState extends State<PaymentScreen> {
 
   bool _isProcessing = true;
   bool _hasError = false;
-
+  String? _errorMessage;
   String? _orderId;
+
+  bool _paymentInitiated = false;
 
   @override
   void initState() {
@@ -46,6 +47,10 @@ class _PaymentScreenState extends State<PaymentScreen> {
   }
 
   Future<void> _processPayment() async {
+    if (_paymentInitiated) return;
+    _paymentInitiated = true;
+
+    // Memberi jeda visual untuk simulasi pembayaran
     await Future.delayed(const Duration(seconds: 1));
 
     if (!mounted) return;
@@ -57,30 +62,60 @@ class _PaymentScreenState extends State<PaymentScreen> {
       setState(() {
         _isProcessing = false;
         _hasError = true;
+        _errorMessage =
+            'Keranjang belanja kosong. Tidak ada pesanan yang dapat diproses.';
       });
       return;
     }
 
-    final order = OrderModel(
-      id: 'KRS-${DateTime.now().millisecondsSinceEpoch}',
-      items: items,
-      totalPrice: cart.totalPrice,
+    final authProvider = context.read<AuthProvider>();
+    final user = authProvider.user;
+    final customerId = user?.uid ?? '';
+    final customerName = user?.name ?? 'Pelanggan';
+
+    if (customerId.isEmpty) {
+      setState(() {
+        _isProcessing = false;
+        _hasError = true;
+        _errorMessage =
+            'Sesi pengguna tidak valid. Silakan login kembali untuk melanjutkan pemesanan.';
+      });
+      return;
+    }
+
+    final orderProvider = context.read<OrderProvider>();
+    final createdOrder = await orderProvider.createOrder(
+      customerId: customerId,
+      customerName: customerName,
+      cartItems: items,
       paymentMethod: widget.paymentMethod,
-      status: 'Diterima',
-      createdAt: DateTime.now(),
       orderType: widget.orderType,
       useEcoPackaging: widget.useEcoPackaging,
       orderNote: widget.orderNote,
     );
 
-    context.read<OrderProvider>().addOrder(order);
+    if (!mounted) return;
 
-    cart.clearCart();
+    if (createdOrder != null) {
+      // HANYA bersihkan cart setelah Firestore mengonfirmasi pesanan berhasil dibuat
+      cart.clearCart();
 
-    setState(() {
-      _orderId = order.id;
-      _isProcessing = false;
-    });
+      setState(() {
+        _orderId = createdOrder.id;
+        _isProcessing = false;
+        _hasError = false;
+      });
+    } else {
+      // Pembuatan pesanan gagal di Firestore:
+      // Cart TETAP DIPERTAHANKAN dan tampilkan pesan kesalahan
+      setState(() {
+        _isProcessing = false;
+        _hasError = true;
+        _errorMessage =
+            orderProvider.errorMessage ??
+            'Gagal membuat pesanan. Silakan coba beberapa saat lagi.';
+      });
+    }
   }
 
   @override
@@ -94,10 +129,7 @@ class _PaymentScreenState extends State<PaymentScreen> {
         automaticallyImplyLeading: false,
         title: const Text(
           'Pembayaran',
-          style: TextStyle(
-            fontWeight: FontWeight.bold,
-            color: forestGreen,
-          ),
+          style: TextStyle(fontWeight: FontWeight.bold, color: forestGreen),
         ),
       ),
       body: SafeArea(
@@ -109,8 +141,8 @@ class _PaymentScreenState extends State<PaymentScreen> {
               child: _isProcessing
                   ? _buildProcessingState()
                   : _hasError
-                      ? _buildErrorState()
-                      : _buildCompletedState(),
+                  ? _buildErrorState()
+                  : _buildCompletedState(),
             ),
           ),
         ),
@@ -156,11 +188,7 @@ class _PaymentScreenState extends State<PaymentScreen> {
           'Mohon tunggu sebentar. Kami sedang memproses '
           'simulasi pembayaran pesanan kamu.',
           textAlign: TextAlign.center,
-          style: TextStyle(
-            fontSize: 13,
-            height: 1.6,
-            color: Colors.black54,
-          ),
+          style: TextStyle(fontSize: 13, height: 1.6, color: Colors.black54),
         ),
         const SizedBox(height: 24),
         _buildPaymentInformation(),
@@ -201,11 +229,7 @@ class _PaymentScreenState extends State<PaymentScreen> {
           'Simulasi pembayaran berhasil diselesaikan. '
           'Terima kasih telah memesan di Karasko.',
           textAlign: TextAlign.center,
-          style: TextStyle(
-            fontSize: 13,
-            height: 1.6,
-            color: Colors.black54,
-          ),
+          style: TextStyle(fontSize: 13, height: 1.6, color: Colors.black54),
         ),
         const SizedBox(height: 24),
         _buildPaymentInformation(),
@@ -217,19 +241,14 @@ class _PaymentScreenState extends State<PaymentScreen> {
             decoration: BoxDecoration(
               color: Colors.white,
               borderRadius: BorderRadius.circular(12),
-              border: Border.all(
-                color: forestGreen.withValues(alpha: 0.12),
-              ),
+              border: Border.all(color: forestGreen.withValues(alpha: 0.12)),
             ),
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
                 const Text(
                   'Nomor Pesanan',
-                  style: TextStyle(
-                    fontSize: 11,
-                    color: Colors.black54,
-                  ),
+                  style: TextStyle(fontSize: 11, color: Colors.black54),
                 ),
                 const SizedBox(height: 5),
                 Text(
@@ -255,21 +274,13 @@ class _PaymentScreenState extends State<PaymentScreen> {
           child: const Row(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              Icon(
-                Icons.info_outline,
-                size: 18,
-                color: caramel,
-              ),
+              Icon(Icons.info_outline, size: 18, color: caramel),
               SizedBox(width: 10),
               Expanded(
                 child: Text(
                   'Ini hanya simulasi untuk demonstrasi aplikasi. '
                   'Tidak ada transaksi atau pemotongan uang sungguhan.',
-                  style: TextStyle(
-                    fontSize: 11,
-                    height: 1.5,
-                    color: charcoal,
-                  ),
+                  style: TextStyle(fontSize: 11, height: 1.5, color: charcoal),
                 ),
               ),
             ],
@@ -291,10 +302,7 @@ class _PaymentScreenState extends State<PaymentScreen> {
             ),
             child: const Text(
               'Kembali ke Beranda',
-              style: TextStyle(
-                fontSize: 14,
-                fontWeight: FontWeight.w700,
-              ),
+              style: TextStyle(fontSize: 14, fontWeight: FontWeight.w700),
             ),
           ),
         ),
@@ -322,7 +330,7 @@ class _PaymentScreenState extends State<PaymentScreen> {
         ),
         const SizedBox(height: 28),
         const Text(
-          'Pesanan Tidak Ditemukan',
+          'Gagal Memproses Pesanan',
           textAlign: TextAlign.center,
           style: TextStyle(
             fontSize: 21,
@@ -331,11 +339,11 @@ class _PaymentScreenState extends State<PaymentScreen> {
           ),
         ),
         const SizedBox(height: 10),
-        const Text(
-          'Keranjang kamu kosong. Tidak ada pesanan '
-          'yang dapat diproses.',
+        Text(
+          _errorMessage ??
+              'Terjadi kendala saat memproses pesanan. Keranjang kamu tetap disimpan.',
           textAlign: TextAlign.center,
-          style: TextStyle(
+          style: const TextStyle(
             fontSize: 13,
             height: 1.6,
             color: Colors.black54,
@@ -356,11 +364,8 @@ class _PaymentScreenState extends State<PaymentScreen> {
               ),
             ),
             child: const Text(
-              'Kembali',
-              style: TextStyle(
-                fontSize: 14,
-                fontWeight: FontWeight.w700,
-              ),
+              'Kembali ke Keranjang',
+              style: TextStyle(fontSize: 14, fontWeight: FontWeight.w700),
             ),
           ),
         ),
@@ -411,10 +416,7 @@ class _PaymentScreenState extends State<PaymentScreen> {
         Expanded(
           child: Text(
             title,
-            style: const TextStyle(
-              fontSize: 12,
-              color: Colors.black54,
-            ),
+            style: const TextStyle(fontSize: 12, color: Colors.black54),
           ),
         ),
         const SizedBox(width: 12),
@@ -437,9 +439,8 @@ class _PaymentScreenState extends State<PaymentScreen> {
     Navigator.pushAndRemoveUntil(
       context,
       MaterialPageRoute(
-        builder: (_) => PaymentSuccessScreen(
-          paymentMethod: widget.paymentMethod,
-        ),
+        builder: (_) =>
+            PaymentSuccessScreen(paymentMethod: widget.paymentMethod),
       ),
       (route) => false,
     );

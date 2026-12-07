@@ -1,26 +1,22 @@
-﻿
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
-import '../../../../models/cart_item.dart';
+import '../../../../models/order_item.dart';
 import '../../../../models/order_model.dart';
 import '../../../../providers/order_provider.dart';
 import '../models/admin_order_data.dart';
-import 'admin_order_detail_screen.dart';
 import '../widgets/admin_order_card.dart';
+import 'admin_order_detail_screen.dart';
 
 class AdminOrderListScreen extends StatefulWidget {
   const AdminOrderListScreen({super.key});
 
   @override
-  State<AdminOrderListScreen> createState() =>
-      _AdminOrderListScreenState();
+  State<AdminOrderListScreen> createState() => _AdminOrderListScreenState();
 }
 
-class _AdminOrderListScreenState
-    extends State<AdminOrderListScreen> {
-  final TextEditingController _searchController =
-      TextEditingController();
+class _AdminOrderListScreenState extends State<AdminOrderListScreen> {
+  final TextEditingController _searchController = TextEditingController();
 
   String _query = '';
   AdminOrderStatus? _selectedStatus;
@@ -31,21 +27,31 @@ class _AdminOrderListScreenState
   static const Color _copper = Color(0xFF845326);
 
   @override
+  void initState() {
+    super.initState();
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (mounted) {
+        context.read<OrderProvider>().initAdminOrders();
+      }
+    });
+  }
+
+  @override
   void dispose() {
     _searchController.dispose();
     super.dispose();
   }
 
-  List<AdminOrderData> _convertOrders(
-    List<OrderModel> orders,
-  ) {
+  List<AdminOrderData> _convertOrders(List<OrderModel> orders) {
     return orders.reversed.map(_toAdminOrderData).toList();
   }
 
   AdminOrderData _toAdminOrderData(OrderModel order) {
     return AdminOrderData(
       id: order.id,
-      customerName: 'Pelanggan',
+      customerName: order.customerName.isNotEmpty
+          ? order.customerName
+          : 'Pelanggan',
       timeLabel: _formatTime(order.createdAt),
       status: _toAdminStatus(order.status),
       items: order.items.map(_toAdminOrderLine).toList(),
@@ -55,23 +61,22 @@ class _AdminOrderListScreenState
     );
   }
 
-  AdminOrderLine _toAdminOrderLine(CartItem item) {
+  AdminOrderLine _toAdminOrderLine(OrderItem item) {
     return AdminOrderLine(
-      name: item.product.name,
+      name: item.productName,
       customization: _formatCustomization(item),
       quantity: item.quantity,
       unitPrice: item.unitPrice,
     );
   }
 
-  String _formatCustomization(CartItem item) {
+  String _formatCustomization(OrderItem item) {
     final details = <String>[
       item.size,
       '${item.sizeVolumeMl} ml',
       item.temperature,
       item.sugarLevel,
-      if (item.temperature.toLowerCase() == 'iced')
-        item.iceLevel,
+      if (item.temperature.toLowerCase() == 'iced') item.iceLevel,
     ];
 
     return details.join(' • ');
@@ -121,37 +126,28 @@ class _AdminOrderListScreenState
     }
   }
 
-  List<AdminOrderData> _filterOrders(
-    List<AdminOrderData> orders,
-  ) {
+  List<AdminOrderData> _filterOrders(List<AdminOrderData> orders) {
     return orders.where((order) {
-      final matchesStatus = _selectedStatus == null ||
-          order.status == _selectedStatus;
+      final matchesStatus =
+          _selectedStatus == null || order.status == _selectedStatus;
 
       final normalizedQuery = _query.toLowerCase().trim();
 
-      final matchesQuery = normalizedQuery.isEmpty ||
+      final matchesQuery =
+          normalizedQuery.isEmpty ||
           order.id.toLowerCase().contains(normalizedQuery) ||
-          order.customerName.toLowerCase().contains(
-                normalizedQuery,
-              ) ||
+          order.customerName.toLowerCase().contains(normalizedQuery) ||
           order.items.any(
             (item) =>
-                item.name.toLowerCase().contains(
-                      normalizedQuery,
-                    ) ||
-                item.customization.toLowerCase().contains(
-                      normalizedQuery,
-                    ),
+                item.name.toLowerCase().contains(normalizedQuery) ||
+                item.customization.toLowerCase().contains(normalizedQuery),
           );
 
       return matchesStatus && matchesQuery;
     }).toList();
   }
 
-  Future<void> _openOrder(
-    AdminOrderData order,
-  ) async {
+  Future<void> _openOrder(AdminOrderData order) async {
     final orderProvider = context.read<OrderProvider>();
 
     await Navigator.push(
@@ -159,11 +155,25 @@ class _AdminOrderListScreenState
       MaterialPageRoute(
         builder: (_) => AdminOrderDetailScreen(
           order: order,
-          onStatusChanged: (updatedOrder) {
-            orderProvider.updateOrderStatus(
+          onStatusChanged: (updatedOrder) async {
+            final newStatusStr = _toCustomerStatus(updatedOrder.status);
+            final success = await orderProvider.updateOrderStatus(
               updatedOrder.id,
-              _toCustomerStatus(updatedOrder.status),
+              newStatusStr,
             );
+            if (!success && mounted) {
+              ScaffoldMessenger.of(context).showSnackBar(
+                SnackBar(
+                  content: Text(
+                    orderProvider.errorMessage ??
+                        'Gagal memperbarui status pesanan.',
+                  ),
+                  backgroundColor: const Color(0xFFB3261E),
+                  behavior: SnackBarBehavior.floating,
+                ),
+              );
+            }
+            return success;
           },
         ),
       ),
@@ -193,10 +203,7 @@ class _AdminOrderListScreenState
     }
   }
 
-  Widget _buildStatusFilter(
-    String label,
-    AdminOrderStatus? status,
-  ) {
+  Widget _buildStatusFilter(String label, AdminOrderStatus? status) {
     final selected = _selectedStatus == status;
 
     return ChoiceChip(
@@ -214,12 +221,8 @@ class _AdminOrderListScreenState
         fontWeight: FontWeight.w600,
         fontSize: 12,
       ),
-      side: BorderSide(
-        color: selected ? _forest : const Color(0xFFC1C8C2),
-      ),
-      shape: RoundedRectangleBorder(
-        borderRadius: BorderRadius.circular(20),
-      ),
+      side: BorderSide(color: selected ? _forest : const Color(0xFFC1C8C2)),
+      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(20)),
       showCheckmark: false,
     );
   }
@@ -276,11 +279,57 @@ class _AdminOrderListScreenState
     );
   }
 
-  Widget _buildEmptyState({
-    required bool hasOrders,
-  }) {
-    final hasFilters = _query.isNotEmpty ||
-        _selectedStatus != null;
+  Widget _buildErrorState(String message, OrderProvider provider) {
+    return Center(
+      child: Padding(
+        padding: const EdgeInsets.symmetric(horizontal: 32, vertical: 48),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Container(
+              width: 76,
+              height: 76,
+              decoration: BoxDecoration(
+                color: const Color(0xFFF6E9E7),
+                borderRadius: BorderRadius.circular(24),
+              ),
+              child: const Icon(
+                Icons.cloud_off_rounded,
+                size: 34,
+                color: Color(0xFFB3261E),
+              ),
+            ),
+            const SizedBox(height: 20),
+            const Text(
+              'Gagal memuat pesanan',
+              textAlign: TextAlign.center,
+              style: TextStyle(
+                color: _forest,
+                fontSize: 17,
+                fontWeight: FontWeight.w700,
+              ),
+            ),
+            const SizedBox(height: 8),
+            Text(
+              message,
+              textAlign: TextAlign.center,
+              style: const TextStyle(color: _muted, fontSize: 13, height: 1.5),
+            ),
+            const SizedBox(height: 16),
+            OutlinedButton.icon(
+              onPressed: () => provider.initAdminOrders(),
+              icon: const Icon(Icons.refresh_rounded, size: 18),
+              label: const Text('Coba Lagi'),
+              style: OutlinedButton.styleFrom(foregroundColor: _forest),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+
+  Widget _buildEmptyState({required bool hasOrders}) {
+    final hasFilters = _query.isNotEmpty || _selectedStatus != null;
 
     final title = hasOrders && hasFilters
         ? 'Pesanan tidak ditemukan'
@@ -292,10 +341,7 @@ class _AdminOrderListScreenState
 
     return Center(
       child: Padding(
-        padding: const EdgeInsets.symmetric(
-          horizontal: 32,
-          vertical: 48,
-        ),
+        padding: const EdgeInsets.symmetric(horizontal: 32, vertical: 48),
         child: Column(
           mainAxisSize: MainAxisSize.min,
           children: [
@@ -328,11 +374,7 @@ class _AdminOrderListScreenState
             Text(
               description,
               textAlign: TextAlign.center,
-              style: const TextStyle(
-                color: _muted,
-                fontSize: 13,
-                height: 1.5,
-              ),
+              style: const TextStyle(color: _muted, fontSize: 13, height: 1.5),
             ),
             if (hasOrders && hasFilters) ...[
               const SizedBox(height: 20),
@@ -340,10 +382,7 @@ class _AdminOrderListScreenState
                 onPressed: _resetFilters,
                 child: const Text(
                   'Reset Filter',
-                  style: TextStyle(
-                    color: _forest,
-                    fontWeight: FontWeight.w700,
-                  ),
+                  style: TextStyle(color: _forest, fontWeight: FontWeight.w700),
                 ),
               ),
             ],
@@ -393,12 +432,7 @@ class _AdminOrderListScreenState
           return Column(
             children: [
               Padding(
-                padding: const EdgeInsets.fromLTRB(
-                  20,
-                  12,
-                  20,
-                  16,
-                ),
+                padding: const EdgeInsets.fromLTRB(20, 12, 20, 16),
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
@@ -413,10 +447,7 @@ class _AdminOrderListScreenState
                       },
                       decoration: InputDecoration(
                         hintText: 'Cari ID atau nama produk...',
-                        hintStyle: const TextStyle(
-                          color: _muted,
-                          fontSize: 13,
-                        ),
+                        hintStyle: const TextStyle(color: _muted, fontSize: 13),
                         prefixIcon: const Icon(
                           Icons.search_rounded,
                           color: _muted,
@@ -429,10 +460,7 @@ class _AdminOrderListScreenState
                                     _query = '';
                                   });
                                 },
-                                icon: const Icon(
-                                  Icons.close_rounded,
-                                  size: 19,
-                                ),
+                                icon: const Icon(Icons.close_rounded, size: 19),
                               )
                             : null,
                         filled: true,
@@ -471,9 +499,7 @@ class _AdminOrderListScreenState
                           const SizedBox(width: 8),
                           ...AdminOrderStatus.values.map(
                             (status) => Padding(
-                              padding: const EdgeInsets.only(
-                                right: 8,
-                              ),
+                              padding: const EdgeInsets.only(right: 8),
                               child: _buildStatusFilter(
                                 _statusLabel(status),
                                 status,
@@ -485,8 +511,7 @@ class _AdminOrderListScreenState
                     ),
                     const SizedBox(height: 16),
                     Row(
-                      mainAxisAlignment:
-                          MainAxisAlignment.spaceBetween,
+                      mainAxisAlignment: MainAxisAlignment.spaceBetween,
                       children: [
                         const Text(
                           'Daftar Pesanan',
@@ -510,19 +535,14 @@ class _AdminOrderListScreenState
                 ),
               ),
               Expanded(
-                child: filteredOrders.isEmpty
-                    ? _buildEmptyState(
-                        hasOrders: allOrders.isNotEmpty,
-                      )
+                child: provider.errorMessage != null && allOrders.isEmpty
+                    ? _buildErrorState(provider.errorMessage!, provider)
+                    : filteredOrders.isEmpty
+                    ? _buildEmptyState(hasOrders: allOrders.isNotEmpty)
                     : ListView.separated(
-                        padding: const EdgeInsets.fromLTRB(
-                          20,
-                          0,
-                          20,
-                          24,
-                        ),
+                        padding: const EdgeInsets.fromLTRB(20, 0, 20, 24),
                         itemCount: filteredOrders.length,
-                        separatorBuilder: (_, __) =>
+                        separatorBuilder: (context, index) =>
                             const SizedBox(height: 12),
                         itemBuilder: (context, index) {
                           final order = filteredOrders[index];
@@ -556,16 +576,11 @@ class _SummaryCard extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return Container(
-      padding: const EdgeInsets.symmetric(
-        horizontal: 9,
-        vertical: 13,
-      ),
+      padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 13),
       decoration: BoxDecoration(
         color: Colors.white,
         borderRadius: BorderRadius.circular(14),
-        border: Border.all(
-          color: const Color(0xFFE8E8E6),
-        ),
+        border: Border.all(color: const Color(0xFFE8E8E6)),
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,

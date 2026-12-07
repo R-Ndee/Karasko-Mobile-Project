@@ -1,4 +1,3 @@
-﻿
 import 'package:flutter/material.dart';
 
 import '../../../../models/cart_item.dart';
@@ -47,18 +46,14 @@ class CartItemCard extends StatelessWidget {
       decoration: BoxDecoration(
         color: Colors.white,
         borderRadius: BorderRadius.circular(16),
-        border: Border.all(
-          color: forestGreen.withValues(alpha: 0.06),
-        ),
+        border: Border.all(color: forestGreen.withValues(alpha: 0.06)),
       ),
       child: Row(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           _buildProductImage(),
           const SizedBox(width: 14),
-          Expanded(
-            child: _buildProductInformation(),
-          ),
+          Expanded(child: _buildProductInformation()),
           const SizedBox(width: 8),
           _buildProductActions(),
         ],
@@ -91,11 +86,7 @@ class CartItemCard extends StatelessWidget {
 
   Widget _buildImageFallback() {
     return const Center(
-      child: Icon(
-        Icons.coffee,
-        size: 36,
-        color: forestGreen,
-      ),
+      child: Icon(Icons.coffee, size: 36, color: forestGreen),
     );
   }
 
@@ -154,10 +145,7 @@ class CartItemCard extends StatelessWidget {
       runSpacing: 5,
       children: options.map((option) {
         return Container(
-          padding: const EdgeInsets.symmetric(
-            horizontal: 7,
-            vertical: 4,
-          ),
+          padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 4),
           decoration: BoxDecoration(
             color: cream,
             borderRadius: BorderRadius.circular(5),
@@ -179,10 +167,7 @@ class CartItemCard extends StatelessWidget {
     return Row(
       mainAxisSize: MainAxisSize.min,
       children: [
-        _QuantityButton(
-          icon: Icons.remove,
-          onPressed: onDecrease,
-        ),
+        _QuantityButton(icon: Icons.remove, onPressed: onDecrease),
         Padding(
           padding: const EdgeInsets.symmetric(horizontal: 12),
           child: Text(
@@ -194,10 +179,7 @@ class CartItemCard extends StatelessWidget {
             ),
           ),
         ),
-        _QuantityButton(
-          icon: Icons.add,
-          onPressed: onIncrease,
-        ),
+        _QuantityButton(icon: Icons.add, onPressed: onIncrease),
       ],
     );
   }
@@ -210,10 +192,7 @@ class CartItemCard extends StatelessWidget {
           onPressed: onRemove,
           tooltip: 'Hapus produk',
           visualDensity: VisualDensity.compact,
-          constraints: const BoxConstraints(
-            minWidth: 32,
-            minHeight: 32,
-          ),
+          constraints: const BoxConstraints(minWidth: 32, minHeight: 32),
           padding: EdgeInsets.zero,
           icon: const Icon(
             Icons.delete_outline,
@@ -237,10 +216,7 @@ class CartItemCard extends StatelessWidget {
 }
 
 class _QuantityButton extends StatelessWidget {
-  const _QuantityButton({
-    required this.icon,
-    required this.onPressed,
-  });
+  const _QuantityButton({required this.icon, required this.onPressed});
 
   final IconData icon;
   final VoidCallback onPressed;
@@ -256,11 +232,7 @@ class _QuantityButton extends StatelessWidget {
         child: SizedBox(
           width: 28,
           height: 28,
-          child: Icon(
-            icon,
-            size: 15,
-            color: const Color(0xFF032217),
-          ),
+          child: Icon(icon, size: 15, color: const Color(0xFF032217)),
         ),
       ),
     );

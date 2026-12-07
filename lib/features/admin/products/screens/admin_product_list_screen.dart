@@ -1,9 +1,12 @@
 import 'package:flutter/material.dart';
+import 'package:provider/provider.dart';
 
 import '../../../../core/constants/themes/color_constants.dart';
 import '../../../../core/constants/themes/size_constants.dart';
 import '../../../../core/constants/themes/typography_constants.dart';
-import '../models/admin_product.dart';
+import '../../../../models/product.dart';
+import '../../../../providers/product_provider.dart';
+import '../../../../services/storage_service.dart';
 import '../widgets/delete_product_dialog.dart';
 import 'add_product_screen.dart';
 import 'edit_product_screen.dart';
@@ -12,8 +15,7 @@ class AdminProductListScreen extends StatefulWidget {
   const AdminProductListScreen({super.key});
 
   @override
-  State<AdminProductListScreen> createState() =>
-      _AdminProductListScreenState();
+  State<AdminProductListScreen> createState() => _AdminProductListScreenState();
 }
 
 class _AdminProductListScreenState extends State<AdminProductListScreen> {
@@ -21,57 +23,7 @@ class _AdminProductListScreenState extends State<AdminProductListScreen> {
 
   String _selectedCategory = 'Semua';
 
-  final List<String> _categories = [
-    'Semua',
-    'Coffee',
-    'Non-Coffee',
-    'Food',
-  ];
-
-  final List<AdminProduct> _products = [
-    const AdminProduct(
-      name: 'Karasko Signature',
-      category: 'Coffee',
-      price: 25000,
-      stock: 24,
-      icon: Icons.coffee_rounded,
-    ),
-    const AdminProduct(
-      name: 'Caramel Latte',
-      category: 'Coffee',
-      price: 30000,
-      stock: 18,
-      icon: Icons.local_cafe_rounded,
-    ),
-    const AdminProduct(
-      name: 'Classic Americano',
-      category: 'Coffee',
-      price: 22000,
-      stock: 32,
-      icon: Icons.coffee_maker_rounded,
-    ),
-    const AdminProduct(
-      name: 'Matcha Latte',
-      category: 'Non-Coffee',
-      price: 28000,
-      stock: 15,
-      icon: Icons.local_drink_rounded,
-    ),
-    const AdminProduct(
-      name: 'Chocolate Frappe',
-      category: 'Non-Coffee',
-      price: 32000,
-      stock: 12,
-      icon: Icons.icecream_rounded,
-    ),
-    const AdminProduct(
-      name: 'Butter Croissant',
-      category: 'Food',
-      price: 18000,
-      stock: 20,
-      icon: Icons.bakery_dining_rounded,
-    ),
-  ];
+  final List<String> _baseCategories = ['Semua', 'Coffee', 'Non-Coffee'];
 
   @override
   void dispose() {
@@ -79,83 +31,100 @@ class _AdminProductListScreenState extends State<AdminProductListScreen> {
     super.dispose();
   }
 
-  List<AdminProduct> get _filteredProducts {
-    final keyword = _searchController.text.toLowerCase().trim();
-
-    return _products.where((product) {
-      final matchesSearch = product.name.toLowerCase().contains(keyword);
-      final matchesCategory = _selectedCategory == 'Semua' ||
-          product.category == _selectedCategory;
-
-      return matchesSearch && matchesCategory;
-    }).toList();
+  List<String> _getAllCategories(List<Product> products) {
+    return _baseCategories;
   }
 
-  int _categoryCount(String category) {
-    if (category == 'Semua') return _products.length;
+  int _categoryCount(List<Product> products, String category) {
+    if (category == 'Semua') return products.length;
 
-    return _products.where((product) => product.category == category).length;
+    return products
+        .where(
+          (product) => product.category.toLowerCase() == category.toLowerCase(),
+        )
+        .length;
   }
 
-  void _showFeedback(String message) {
+  void _showFeedback(String message, {bool isError = false}) {
+    if (!mounted) return;
     ScaffoldMessenger.of(context)
       ..hideCurrentSnackBar()
       ..showSnackBar(
         SnackBar(
           content: Text(message),
           behavior: SnackBarBehavior.floating,
-          backgroundColor: BaseColor.karasko,
+          backgroundColor: isError
+              ? const Color(0xFFB44B42)
+              : BaseColor.karasko,
         ),
       );
   }
 
-  void _showIntegrationMessage(String feature) {
-    _showFeedback(feature);
-  }
-
   Future<void> _openAddProduct() async {
-    final newProduct = await Navigator.push<AdminProduct>(
+    final result = await Navigator.push<bool>(
       context,
-      MaterialPageRoute(
-        builder: (_) => const AddProductScreen(),
-      ),
+      MaterialPageRoute(builder: (_) => const AddProductScreen()),
     );
 
-    if (newProduct != null && mounted) {
-      setState(() {
-        _products.insert(0, newProduct);
-      });
-      _showFeedback('${newProduct.name} berhasil ditambahkan');
+    if (result == true && mounted) {
+      _showFeedback('Produk berhasil ditambahkan ke Firestore');
     }
   }
 
-  Future<void> _openEditProduct(AdminProduct product) async {
-    final updatedProduct = await Navigator.push<AdminProduct>(
+  Future<void> _openEditProduct(Product product) async {
+    final result = await Navigator.push<bool>(
       context,
-      MaterialPageRoute(
-        builder: (_) => EditProductScreen(product: product),
-      ),
+      MaterialPageRoute(builder: (_) => EditProductScreen(product: product)),
     );
 
-    if (updatedProduct != null && mounted) {
-      setState(() {
-        final index = _products.indexOf(product);
-        if (index != -1) {
-          _products[index] = updatedProduct;
-        }
-      });
-      _showFeedback('${updatedProduct.name} berhasil diperbarui');
+    if (result == true && mounted) {
+      _showFeedback('${product.name} berhasil diperbarui di Firestore');
     }
   }
 
-  Future<void> _confirmDeleteProduct(AdminProduct product) async {
+  Future<void> _confirmDeleteProduct(Product product) async {
     final isConfirmed = await DeleteProductDialog.show(context, product);
+    if (!mounted) return;
 
-    if (isConfirmed == true && mounted) {
-      setState(() {
-        _products.remove(product);
-      });
-      _showFeedback('${product.name} telah dihapus');
+    if (isConfirmed == true) {
+      final success = await context.read<ProductProvider>().deleteProduct(
+        product.id,
+      );
+      if (!mounted) return;
+      if (success) {
+        // Bersihkan file gambar di Storage setelah produk berhasil dihapus.
+        // Kegagalan penghapusan gambar tidak membatalkan penghapusan produk.
+        // ignore: unawaited_futures
+        StorageService()
+            .deleteProductImage(
+              imagePath: product.imagePath,
+              imageUrl: product.imageUrl,
+            )
+            .catchError((_) {});
+        _showFeedback('${product.name} telah dihapus dari Firestore');
+      } else {
+        final error =
+            context.read<ProductProvider>().mutationError ??
+            'Gagal menghapus produk.';
+        _showFeedback(error, isError: true);
+      }
+    }
+  }
+
+  Future<void> _toggleAvailability(Product product, bool newValue) async {
+    final updated = product.copyWith(isAvailable: newValue);
+    final provider = context.read<ProductProvider>();
+    final success = await provider.updateProduct(updated);
+    if (!mounted) return;
+
+    if (success) {
+      _showFeedback(
+        '${product.name} sekarang ${newValue ? "Tersedia" : "Tidak Tersedia"}',
+      );
+    } else {
+      final error =
+          provider.mutationError ?? 'Gagal mengubah status ketersediaan.';
+      _showFeedback(error, isError: true);
     }
   }
 
@@ -171,7 +140,25 @@ class _AdminProductListScreenState extends State<AdminProductListScreen> {
 
   @override
   Widget build(BuildContext context) {
-    final products = _filteredProducts;
+    final productProvider = context.watch<ProductProvider>();
+    final allProducts = productProvider.products;
+    final isLoading = productProvider.isLoading && allProducts.isEmpty;
+    final errorMessage = productProvider.errorMessage;
+
+    final categories = _getAllCategories(allProducts);
+
+    final keyword = _searchController.text.toLowerCase().trim();
+    final filteredProducts = allProducts.where((product) {
+      final matchesSearch =
+          keyword.isEmpty ||
+          product.name.toLowerCase().contains(keyword) ||
+          product.description.toLowerCase().contains(keyword);
+      final matchesCategory =
+          _selectedCategory == 'Semua' ||
+          product.category.toLowerCase() == _selectedCategory.toLowerCase();
+
+      return matchesSearch && matchesCategory;
+    }).toList();
 
     return Scaffold(
       backgroundColor: BaseColor.cream,
@@ -194,18 +181,22 @@ class _AdminProductListScreenState extends State<AdminProductListScreen> {
                       delegate: SliverChildListDelegate([
                         _buildHeader(),
                         Gap.h24,
-                        _buildProductSummary(),
+                        _buildProductSummary(allProducts),
                         Gap.h24,
                         _buildSearchField(),
                         Gap.h18,
-                        _buildCategoryFilter(),
+                        _buildCategoryFilter(categories, allProducts),
                         Gap.h24,
-                        _buildProductHeading(products.length),
+                        _buildProductHeading(filteredProducts.length),
                         Gap.h14,
-                        if (products.isEmpty)
-                          _buildEmptyState()
+                        if (isLoading)
+                          _buildLoadingState()
+                        else if (errorMessage != null && allProducts.isEmpty)
+                          _buildErrorState(errorMessage, productProvider)
+                        else if (filteredProducts.isEmpty)
+                          _buildEmptyState(isSearchActive: keyword.isNotEmpty)
                         else
-                          ...products.map(_buildProductCard),
+                          ...filteredProducts.map(_buildProductCard),
                         Gap.h12,
                         _buildAddButton(),
                         Gap.h12,
@@ -261,19 +252,16 @@ class _AdminProductListScreenState extends State<AdminProductListScreen> {
         ),
         Gap.h6,
         Text(
-          'Kelola katalog dan pantau ketersediaan produk.',
-          style: BaseTypography.bodySmall.copyWith(
-            color: Colors.grey.shade600,
-          ),
+          'Kelola katalog Firestore dan pantau ketersediaan produk.',
+          style: BaseTypography.bodySmall.copyWith(color: Colors.grey.shade600),
         ),
       ],
     );
   }
 
-  Widget _buildProductSummary() {
-    final coffeeCount = _categoryCount('Coffee');
-    final nonCoffeeCount = _categoryCount('Non-Coffee');
-    final foodCount = _categoryCount('Food');
+  Widget _buildProductSummary(List<Product> products) {
+    final coffeeCount = _categoryCount(products, 'Coffee');
+    final nonCoffeeCount = _categoryCount(products, 'Non-Coffee');
 
     return Container(
       width: double.infinity,
@@ -306,7 +294,7 @@ class _AdminProductListScreenState extends State<AdminProductListScreen> {
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
                     Text(
-                      'TOTAL PRODUK',
+                      'TOTAL PRODUK FIRESTORE',
                       style: BaseTypography.labelSmall.copyWith(
                         color: BaseColor.white.withValues(alpha: 0.7),
                         letterSpacing: 1.1,
@@ -315,7 +303,7 @@ class _AdminProductListScreenState extends State<AdminProductListScreen> {
                     ),
                     Gap.h4,
                     Text(
-                      '${_products.length} Produk',
+                      '${products.length} Produk',
                       style: BaseTypography.headlineMedium.copyWith(
                         color: BaseColor.white,
                         fontWeight: FontWeight.w700,
@@ -325,36 +313,24 @@ class _AdminProductListScreenState extends State<AdminProductListScreen> {
                 ),
               ),
               const Icon(
-                Icons.trending_up_rounded,
+                Icons.cloud_done_rounded,
                 color: Color(0xFFD8C09E),
                 size: 26,
               ),
             ],
           ),
           Gap.h20,
-          Container(
-            height: 1,
-            color: BaseColor.white.withValues(alpha: 0.15),
-          ),
+          Container(height: 1, color: BaseColor.white.withValues(alpha: 0.15)),
           Gap.h14,
           Row(
             children: [
               Expanded(
-                child: _SummaryCategory(
-                  label: 'Coffee',
-                  count: coffeeCount,
-                ),
+                child: _SummaryCategory(label: 'Coffee', count: coffeeCount),
               ),
               Expanded(
                 child: _SummaryCategory(
                   label: 'Non-Coffee',
                   count: nonCoffeeCount,
-                ),
-              ),
-              Expanded(
-                child: _SummaryCategory(
-                  label: 'Food',
-                  count: foodCount,
                 ),
               ),
             ],
@@ -369,16 +345,14 @@ class _AdminProductListScreenState extends State<AdminProductListScreen> {
       decoration: BoxDecoration(
         color: BaseColor.white,
         borderRadius: BorderRadius.circular(15),
-        border: Border.all(
-          color: BaseColor.charcoal.withValues(alpha: 0.08),
-        ),
+        border: Border.all(color: BaseColor.charcoal.withValues(alpha: 0.08)),
       ),
       child: TextField(
         controller: _searchController,
         onChanged: (_) => setState(() {}),
         style: BaseTypography.bodyMedium,
         decoration: InputDecoration(
-          hintText: 'Cari nama produk...',
+          hintText: 'Cari nama atau deskripsi produk...',
           hintStyle: BaseTypography.bodyMedium.copyWith(
             color: Colors.grey.shade400,
           ),
@@ -410,13 +384,17 @@ class _AdminProductListScreenState extends State<AdminProductListScreen> {
     );
   }
 
-  Widget _buildCategoryFilter() {
+  Widget _buildCategoryFilter(
+    List<String> categories,
+    List<Product> allProducts,
+  ) {
     return SingleChildScrollView(
       scrollDirection: Axis.horizontal,
       child: Row(
-        children: _categories.map((category) {
-          final isSelected = _selectedCategory == category;
-          final count = _categoryCount(category);
+        children: categories.map((category) {
+          final isSelected =
+              _selectedCategory.toLowerCase() == category.toLowerCase();
+          final count = _categoryCount(allProducts, category);
 
           return Padding(
             padding: const EdgeInsets.only(right: BaseSize.s8),
@@ -475,9 +453,7 @@ class _AdminProductListScreenState extends State<AdminProductListScreen> {
       mainAxisAlignment: MainAxisAlignment.spaceBetween,
       children: [
         Text(
-          _selectedCategory == 'Semua'
-              ? 'Semua Produk'
-              : _selectedCategory,
+          _selectedCategory == 'Semua' ? 'Semua Produk' : _selectedCategory,
           style: BaseTypography.headlineSmall.copyWith(
             fontWeight: FontWeight.w700,
           ),
@@ -503,12 +479,81 @@ class _AdminProductListScreenState extends State<AdminProductListScreen> {
     );
   }
 
-  Widget _buildProductCard(AdminProduct product) {
-    final stockColor = product.stock <= 10
-        ? const Color(0xFFB44B42)
-        : product.stock <= 15
-            ? const Color(0xFFB7791F)
-            : const Color(0xFF28734F);
+  Widget _buildLoadingState() {
+    return Container(
+      width: double.infinity,
+      padding: const EdgeInsets.all(BaseSize.s40),
+      decoration: BoxDecoration(
+        color: BaseColor.white,
+        borderRadius: BorderRadius.circular(18),
+      ),
+      child: const Center(
+        child: Column(
+          children: [
+            CircularProgressIndicator(color: BaseColor.karasko),
+            Gap.h16,
+            Text(
+              'Memuat data produk dari Firestore...',
+              style: TextStyle(color: BaseColor.charcoal, fontSize: 13),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+
+  Widget _buildErrorState(String message, ProductProvider provider) {
+    return Container(
+      width: double.infinity,
+      padding: const EdgeInsets.all(BaseSize.s24),
+      decoration: BoxDecoration(
+        color: BaseColor.white,
+        borderRadius: BorderRadius.circular(18),
+        border: Border.all(
+          color: const Color(0xFFB44B42).withValues(alpha: 0.3),
+        ),
+      ),
+      child: Column(
+        children: [
+          const Icon(
+            Icons.cloud_off_rounded,
+            color: Color(0xFFB44B42),
+            size: 40,
+          ),
+          Gap.h12,
+          Text(
+            'Gagal memuat produk dari Firestore',
+            style: BaseTypography.titleMedium.copyWith(
+              fontWeight: FontWeight.w700,
+              color: const Color(0xFFB44B42),
+            ),
+          ),
+          Gap.h6,
+          Text(
+            message,
+            textAlign: TextAlign.center,
+            style: BaseTypography.bodySmall.copyWith(
+              color: Colors.grey.shade600,
+            ),
+          ),
+          Gap.h16,
+          ElevatedButton.icon(
+            onPressed: () => provider.initRealtimeListener(),
+            icon: const Icon(Icons.refresh_rounded, size: 18),
+            label: const Text('Coba Lagi'),
+            style: ElevatedButton.styleFrom(
+              backgroundColor: BaseColor.karasko,
+              foregroundColor: BaseColor.white,
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+
+  Widget _buildProductCard(Product product) {
+    final regularExtra = product.getExtraPriceForSize('regular');
+    final largeExtra = product.getExtraPriceForSize('large');
 
     return Container(
       margin: const EdgeInsets.only(bottom: BaseSize.s12),
@@ -516,9 +561,7 @@ class _AdminProductListScreenState extends State<AdminProductListScreen> {
       decoration: BoxDecoration(
         color: BaseColor.white,
         borderRadius: BorderRadius.circular(18),
-        border: Border.all(
-          color: BaseColor.charcoal.withValues(alpha: 0.07),
-        ),
+        border: Border.all(color: BaseColor.charcoal.withValues(alpha: 0.07)),
         boxShadow: [
           BoxShadow(
             color: BaseColor.charcoal.withValues(alpha: 0.025),
@@ -528,8 +571,9 @@ class _AdminProductListScreenState extends State<AdminProductListScreen> {
         ],
       ),
       child: Row(
+        crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          _ProductIcon(product: product),
+          _ProductImageOrIcon(product: product),
           Gap.w14,
           Expanded(
             child: Column(
@@ -551,42 +595,52 @@ class _AdminProductListScreenState extends State<AdminProductListScreen> {
                     color: Colors.grey.shade600,
                   ),
                 ),
-                Gap.h8,
+                Gap.h6,
                 Text(
-                  _formatPrice(product.price),
+                  _formatPrice(product.basePrice),
                   style: BaseTypography.titleMedium.copyWith(
                     color: BaseColor.caramel,
                     fontWeight: FontWeight.w800,
+                  ),
+                ),
+                Gap.h6,
+                Text(
+                  'Ukuran: Regular (+$regularExtra) • Large (+$largeExtra)',
+                  style: BaseTypography.labelSmall.copyWith(
+                    color: Colors.grey.shade600,
+                    fontSize: 10,
                   ),
                 ),
                 Gap.h8,
                 Row(
                   children: [
                     Container(
-                      width: 7,
-                      height: 7,
+                      width: 8,
+                      height: 8,
                       decoration: BoxDecoration(
-                        color: stockColor,
+                        color: product.isAvailable
+                            ? const Color(0xFF28734F)
+                            : const Color(0xFFB44B42),
                         shape: BoxShape.circle,
                       ),
                     ),
                     Gap.w6,
                     Text(
-                      'Stok ${product.stock}',
+                      product.isAvailable ? 'Tersedia' : 'Tidak Tersedia',
                       style: BaseTypography.labelSmall.copyWith(
-                        color: stockColor,
-                        fontWeight: FontWeight.w600,
+                        color: product.isAvailable
+                            ? const Color(0xFF28734F)
+                            : const Color(0xFFB44B42),
+                        fontWeight: FontWeight.w700,
                       ),
                     ),
-                    Gap.w6,
-                    Text(
-                      product.stock <= 10
-                          ? '• Rendah'
-                          : product.stock <= 15
-                              ? '• Terbatas'
-                              : '• Tersedia',
-                      style: BaseTypography.labelSmall.copyWith(
-                        color: Colors.grey.shade500,
+                    const Spacer(),
+                    Transform.scale(
+                      scale: 0.8,
+                      child: Switch.adaptive(
+                        value: product.isAvailable,
+                        activeTrackColor: BaseColor.karasko,
+                        onChanged: (val) => _toggleAvailability(product, val),
                       ),
                     ),
                   ],
@@ -618,7 +672,7 @@ class _AdminProductListScreenState extends State<AdminProductListScreen> {
     );
   }
 
-  Widget _buildEmptyState() {
+  Widget _buildEmptyState({bool isSearchActive = false}) {
     return Container(
       width: double.infinity,
       padding: const EdgeInsets.symmetric(
@@ -628,9 +682,7 @@ class _AdminProductListScreenState extends State<AdminProductListScreen> {
       decoration: BoxDecoration(
         color: BaseColor.white,
         borderRadius: BorderRadius.circular(18),
-        border: Border.all(
-          color: BaseColor.charcoal.withValues(alpha: 0.07),
-        ),
+        border: Border.all(color: BaseColor.charcoal.withValues(alpha: 0.07)),
       ),
       child: Column(
         children: [
@@ -649,14 +701,16 @@ class _AdminProductListScreenState extends State<AdminProductListScreen> {
           ),
           Gap.h14,
           Text(
-            'Produk tidak ditemukan',
+            isSearchActive ? 'Produk tidak ditemukan' : 'Katalog Produk Kosong',
             style: BaseTypography.titleMedium.copyWith(
               fontWeight: FontWeight.w700,
             ),
           ),
           Gap.h6,
           Text(
-            'Coba gunakan kata kunci atau kategori lain.',
+            isSearchActive
+                ? 'Coba gunakan kata kunci atau kategori lain.'
+                : 'Belum ada produk di Firestore. Klik "Tambah Produk" di bawah untuk menambahkan.',
             textAlign: TextAlign.center,
             style: BaseTypography.bodySmall.copyWith(
               color: Colors.grey.shade600,
@@ -675,7 +729,7 @@ class _AdminProductListScreenState extends State<AdminProductListScreen> {
         onPressed: _openAddProduct,
         icon: const Icon(Icons.add_rounded, size: 21),
         label: Text(
-          'Tambah Produk',
+          'Tambah Produk ke Firestore',
           style: BaseTypography.labelLarge.copyWith(
             color: BaseColor.white,
             fontWeight: FontWeight.w700,
@@ -698,10 +752,7 @@ class _SummaryCategory extends StatelessWidget {
   final String label;
   final int count;
 
-  const _SummaryCategory({
-    required this.label,
-    required this.count,
-  });
+  const _SummaryCategory({required this.label, required this.count});
 
   @override
   Widget build(BuildContext context) {
@@ -729,26 +780,50 @@ class _SummaryCategory extends StatelessWidget {
   }
 }
 
-class _ProductIcon extends StatelessWidget {
-  final AdminProduct product;
+class _ProductImageOrIcon extends StatelessWidget {
+  final Product product;
 
-  const _ProductIcon({required this.product});
+  const _ProductImageOrIcon({required this.product});
 
   @override
   Widget build(BuildContext context) {
+    final imageUrl = product.imageUrl;
+    if (imageUrl != null && imageUrl.isNotEmpty) {
+      return Container(
+        width: 66,
+        height: 66,
+        decoration: BoxDecoration(
+          borderRadius: BorderRadius.circular(16),
+          color: const Color(0xFFE8EEE9),
+        ),
+        clipBehavior: Clip.antiAlias,
+        child: Image.network(
+          imageUrl,
+          fit: BoxFit.cover,
+          errorBuilder: (context, error, stackTrace) => _buildFallbackIcon(),
+        ),
+      );
+    }
+
+    return _buildFallbackIcon();
+  }
+
+  Widget _buildFallbackIcon() {
     final Color background;
     final Color foreground;
+    final IconData icon;
 
-    switch (product.category) {
-      case 'Non-Coffee':
-        background = const Color(0xFFE9EFE5);
-        foreground = const Color(0xFF55734B);
-      case 'Food':
-        background = const Color(0xFFF5EBDD);
-        foreground = BaseColor.caramel;
-      default:
-        background = const Color(0xFFE8EEE9);
-        foreground = BaseColor.karasko;
+    final cat = product.category.toLowerCase();
+    if (cat.contains('non-coffee') ||
+        cat.contains('tea') ||
+        cat.contains('matcha')) {
+      background = const Color(0xFFE9EFE5);
+      foreground = const Color(0xFF55734B);
+      icon = Icons.local_drink_rounded;
+    } else {
+      background = const Color(0xFFE8EEE9);
+      foreground = BaseColor.karasko;
+      icon = Icons.coffee_rounded;
     }
 
     return Container(
@@ -758,11 +833,7 @@ class _ProductIcon extends StatelessWidget {
         color: background,
         borderRadius: BorderRadius.circular(16),
       ),
-      child: Icon(
-        product.icon,
-        color: foreground,
-        size: 30,
-      ),
+      child: Icon(icon, color: foreground, size: 30),
     );
   }
 }
@@ -785,25 +856,14 @@ class _ProductActionButton extends StatelessWidget {
     return IconButton(
       tooltip: tooltip,
       onPressed: onPressed,
-      constraints: const BoxConstraints(
-        minWidth: 36,
-        minHeight: 36,
-      ),
+      constraints: const BoxConstraints(minWidth: 36, minHeight: 36),
       padding: EdgeInsets.zero,
       visualDensity: VisualDensity.compact,
       style: IconButton.styleFrom(
         backgroundColor: color.withValues(alpha: 0.08),
-        shape: RoundedRectangleBorder(
-          borderRadius: BorderRadius.circular(11),
-        ),
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(11)),
       ),
-      icon: Icon(
-        icon,
-        color: color,
-        size: 19,
-      ),
+      icon: Icon(icon, color: color, size: 19),
     );
   }
 }
-
-

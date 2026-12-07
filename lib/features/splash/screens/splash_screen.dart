@@ -1,12 +1,15 @@
-﻿
 import 'dart:async';
 
 import 'package:flutter/material.dart';
+import 'package:provider/provider.dart';
 
+import '../../admin/dashboard/screens/admin_dashboard_screen.dart';
 import '../../auth/screens/login_screen.dart';
+import '../../customer/navigation/customer_navigation.dart';
 import '../../../core/constants/themes/color_constants.dart';
 import '../../../core/constants/themes/size_constants.dart';
 import '../../../core/constants/themes/typography_constants.dart';
+import '../../../providers/auth_provider.dart';
 
 class SplashScreen extends StatefulWidget {
   const SplashScreen({super.key});
@@ -22,17 +25,30 @@ class _SplashScreenState extends State<SplashScreen> {
   void initState() {
     super.initState();
 
-    _timer = Timer(const Duration(milliseconds: 2200), () {
+    final sessionCheckFuture = context.read<AuthProvider>().checkSession();
+
+    _timer = Timer(const Duration(milliseconds: 2200), () async {
+      await sessionCheckFuture;
       if (!mounted) return;
+
+      final authProvider = context.read<AuthProvider>();
+      final Widget targetScreen;
+
+      if (authProvider.isAuthenticated) {
+        if (authProvider.isAdmin) {
+          targetScreen = const AdminDashboardScreen();
+        } else {
+          targetScreen = const CustomerNavigation();
+        }
+      } else {
+        targetScreen = const LoginScreen();
+      }
 
       Navigator.of(context).pushReplacement(
         PageRouteBuilder<void>(
-          pageBuilder: (_, _, _) => const LoginScreen(),
+          pageBuilder: (_, _, _) => targetScreen,
           transitionsBuilder: (_, animation, _, child) {
-            return FadeTransition(
-              opacity: animation,
-              child: child,
-            );
+            return FadeTransition(opacity: animation, child: child);
           },
           transitionDuration: const Duration(milliseconds: 450),
         ),
@@ -53,8 +69,9 @@ class _SplashScreenState extends State<SplashScreen> {
       body: SafeArea(
         child: LayoutBuilder(
           builder: (context, constraints) {
-            final double compactFactor =
-                constraints.maxHeight < 600 ? 0.8 : 1.0;
+            final double compactFactor = constraints.maxHeight < 600
+                ? 0.8
+                : 1.0;
 
             return Center(
               child: TweenAnimationBuilder<double>(
@@ -79,9 +96,7 @@ class _SplashScreenState extends State<SplashScreen> {
                       decoration: BoxDecoration(
                         color: const Color(0xFFECEFE8),
                         shape: BoxShape.circle,
-                        border: Border.all(
-                          color: const Color(0xFFE1E6DD),
-                        ),
+                        border: Border.all(color: const Color(0xFFE1E6DD)),
                       ),
                       child: Icon(
                         Icons.coffee_rounded,

@@ -1,4 +1,4 @@
-package com.example.karasko_mobile_project
+package com.karasko.app
 
 import io.flutter.embedding.android.FlutterActivity
 

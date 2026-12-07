@@ -1,54 +1,85 @@
+
 # Miscellaneous
 *.class
 *.log
 *.pyc
 *.swp
+*.bak
 .DS_Store
 .atom/
-.build/
-.buildlog/
-.history
+.history/
 .svn/
 .swiftpm/
 migrate_working_dir/
 
-# IntelliJ related
+# IDE / editor
+.idea/
 *.iml
 *.ipr
 *.iws
-.idea/
+.vscode/
 
-# The .vscode folder contains launch configuration and tasks you configure in
-# VS Code which you may wish to be included in version control, so this line
-# is commented out by default.
-#.vscode/
-
-# Flutter/Dart/Pub related
-**/doc/api/
-**/ios/Flutter/.last_build_id
+# Flutter / Dart
 .dart_tool/
+.flutter-plugins
 .flutter-plugins-dependencies
 .pub-cache/
 .pub/
-/build/
-/coverage/
-
-# Symbolication related
+**/doc/api/
+**/ephemeral/
+build/
+coverage/
 app.*.symbols
-
-# Obfuscation related
 app.*.map.json
 
-# Android Studio will place build artifacts here
-/android/app/debug
-/android/app/profile
-/android/app/release
+# Android generated / local
+android/.gradle/
+android/.kotlin/
+android/local.properties
+android/app/debug/
+android/app/profile/
+android/app/release/
 
-# Local editor settings
-.vscode/
+# iOS generated / local
+ios/Flutter/Generated.xcconfig
+ios/Flutter/flutter_export_environment.sh
+ios/Flutter/.last_build_id
 
-# Android build output
-/android/build/
+# macOS generated / local
+macos/Flutter/Generated.xcconfig
+macos/Flutter/Flutter-Generated.xcconfig
+macos/Flutter/flutter_export_environment.sh
 
-# Backup files
-*.bak
+# Firebase local logs / exports
+firebase-debug.log
+firestore-debug.log
+ui-debug.log
+.firebase/
+firebase-export-*/
+
+# Node dependencies
+node_modules/
+scripts/node_modules/
+test_rules/node_modules/
+
+# Environment variables
+.env
+.env.*
+!.env.example
+
+# Private credentials / signing keys
+*service-account*.json
+*serviceAccount*.json
+*firebase-adminsdk*.json
+*.jks
+*.keystore
+*.pem
+*.p12
+key.properties
+
+# Local-only project files
+.freebuff/
+lib/core/config/supabase_config.local.dart
+
+AGENT_PROGRESS.md
+.gitignore

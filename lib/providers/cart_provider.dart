@@ -1,4 +1,3 @@
-﻿
 import 'package:flutter/foundation.dart';
 
 import '../models/cart_item.dart';
@@ -21,7 +20,7 @@ class CartProvider extends ChangeNotifier {
 
   void addItem(
     Product product, {
-    String size = 'Medium',
+    String size = 'Regular',
     int sizeVolumeMl = 350,
     int sizeExtraPrice = 0,
     String temperature = 'Iced',
@@ -29,6 +28,8 @@ class CartProvider extends ChangeNotifier {
     String iceLevel = 'Normal Ice',
     int quantity = 1,
   }) {
+    // Produk yang tidak tersedia (unavailable) tidak boleh dimasukkan ke dalam keranjang
+    if (!product.isAvailable) return;
     if (quantity < 1) return;
 
     final newItem = CartItem(
@@ -56,15 +57,11 @@ class CartProvider extends ChangeNotifier {
   }
 
   int _findItemIndex(String itemId) {
-    final exactIndex = _items.indexWhere(
-      (item) => item.cartItemId == itemId,
-    );
+    final exactIndex = _items.indexWhere((item) => item.cartItemId == itemId);
 
     if (exactIndex >= 0) return exactIndex;
 
-    return _items.indexWhere(
-      (item) => item.product.id == itemId,
-    );
+    return _items.indexWhere((item) => item.product.id == itemId);
   }
 
   void increaseQuantity(String productId) {
@@ -98,9 +95,7 @@ class CartProvider extends ChangeNotifier {
     if (exactIndex >= 0) {
       _items.removeAt(exactIndex);
     } else {
-      _items.removeWhere(
-        (item) => item.product.id == productId,
-      );
+      _items.removeWhere((item) => item.product.id == productId);
     }
 
     notifyListeners();

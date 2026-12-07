@@ -1,4 +1,3 @@
-﻿
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
@@ -75,10 +74,7 @@ class _CheckoutScreenState extends State<CheckoutScreen> {
         elevation: 0,
         title: const Text(
           'Checkout',
-          style: TextStyle(
-            fontWeight: FontWeight.bold,
-            color: forestGreen,
-          ),
+          style: TextStyle(fontWeight: FontWeight.bold, color: forestGreen),
         ),
       ),
       body: Consumer<CartProvider>(
@@ -112,8 +108,7 @@ class _CheckoutScreenState extends State<CheckoutScreen> {
                   subtitle: 'BCA, Mandiri, atau BRI',
                   icon: Icons.account_balance,
                 ),
-                if (_paymentMethod == 'Virtual Account')
-                  _buildBankSelector(),
+                if (_paymentMethod == 'Virtual Account') _buildBankSelector(),
                 _buildPaymentOption(
                   title: 'Tunai',
                   subtitle: 'Bayar langsung di meja kasir',
@@ -157,10 +152,7 @@ class _CheckoutScreenState extends State<CheckoutScreen> {
                       children: [
                         const Text(
                           'Total Pembayaran',
-                          style: TextStyle(
-                            fontSize: 11,
-                            color: muted,
-                          ),
+                          style: TextStyle(fontSize: 11, color: muted),
                         ),
                         const SizedBox(height: 4),
                         Text(
@@ -209,11 +201,7 @@ class _CheckoutScreenState extends State<CheckoutScreen> {
         child: Column(
           mainAxisAlignment: MainAxisAlignment.center,
           children: [
-            const Icon(
-              Icons.shopping_bag_outlined,
-              size: 64,
-              color: caramel,
-            ),
+            const Icon(Icons.shopping_bag_outlined, size: 64, color: caramel),
             const SizedBox(height: 16),
             const Text(
               'Keranjang masih kosong',
@@ -278,18 +266,10 @@ class _CheckoutScreenState extends State<CheckoutScreen> {
                     imageUrl,
                     fit: BoxFit.cover,
                     errorBuilder: (context, error, stackTrace) {
-                      return const Icon(
-                        Icons.coffee,
-                        size: 30,
-                        color: caramel,
-                      );
+                      return const Icon(Icons.coffee, size: 30, color: caramel);
                     },
                   )
-                : const Icon(
-                    Icons.coffee,
-                    size: 30,
-                    color: caramel,
-                  ),
+                : const Icon(Icons.coffee, size: 30, color: caramel),
           ),
           const SizedBox(width: 12),
           Expanded(
@@ -307,10 +287,7 @@ class _CheckoutScreenState extends State<CheckoutScreen> {
                 const SizedBox(height: 5),
                 Text(
                   '${item.quantity} x ${_formatRupiah(item.unitPrice)}',
-                  style: const TextStyle(
-                    fontSize: 11,
-                    color: muted,
-                  ),
+                  style: const TextStyle(fontSize: 11, color: muted),
                 ),
                 const SizedBox(height: 8),
                 _buildProductConfiguration(item),
@@ -344,20 +321,14 @@ class _CheckoutScreenState extends State<CheckoutScreen> {
       runSpacing: 5,
       children: configurations.map((configuration) {
         return Container(
-          padding: const EdgeInsets.symmetric(
-            horizontal: 7,
-            vertical: 4,
-          ),
+          padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 4),
           decoration: BoxDecoration(
             color: cream,
             borderRadius: BorderRadius.circular(6),
           ),
           child: Text(
             configuration,
-            style: const TextStyle(
-              fontSize: 10,
-              color: muted,
-            ),
+            style: const TextStyle(fontSize: 10, color: muted),
           ),
         );
       }).toList(),
@@ -398,19 +369,12 @@ class _CheckoutScreenState extends State<CheckoutScreen> {
           Row(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              const Icon(
-                Icons.notes_outlined,
-                size: 19,
-                color: caramel,
-              ),
+              const Icon(Icons.notes_outlined, size: 19, color: caramel),
               const SizedBox(width: 10),
               const Expanded(
                 child: Text(
                   'Catatan Pesanan',
-                  style: TextStyle(
-                    fontSize: 12,
-                    color: muted,
-                  ),
+                  style: TextStyle(fontSize: 12, color: muted),
                 ),
               ),
               const SizedBox(width: 12),
@@ -447,10 +411,7 @@ class _CheckoutScreenState extends State<CheckoutScreen> {
         Expanded(
           child: Text(
             title,
-            style: const TextStyle(
-              fontSize: 12,
-              color: muted,
-            ),
+            style: const TextStyle(fontSize: 12, color: muted),
           ),
         ),
         Text(
@@ -501,8 +462,8 @@ class _CheckoutScreenState extends State<CheckoutScreen> {
                     title == 'QRIS'
                         ? 'QRIS Barista Mock'
                         : title == 'Virtual Account'
-                            ? 'Virtual Account Simulasi'
-                            : 'Tunai di Meja Kasir',
+                        ? 'Virtual Account Simulasi'
+                        : 'Tunai di Meja Kasir',
                     style: const TextStyle(
                       fontSize: 13,
                       fontWeight: FontWeight.w600,
@@ -512,18 +473,13 @@ class _CheckoutScreenState extends State<CheckoutScreen> {
                   const SizedBox(height: 4),
                   Text(
                     subtitle,
-                    style: const TextStyle(
-                      fontSize: 11,
-                      color: muted,
-                    ),
+                    style: const TextStyle(fontSize: 11, color: muted),
                   ),
                 ],
               ),
             ),
             Icon(
-              isSelected
-                  ? Icons.radio_button_checked
-                  : Icons.radio_button_off,
+              isSelected ? Icons.radio_button_checked : Icons.radio_button_off,
               color: isSelected ? forestGreen : muted,
             ),
           ],
@@ -535,10 +491,7 @@ class _CheckoutScreenState extends State<CheckoutScreen> {
   Widget _buildBankSelector() {
     return Container(
       margin: const EdgeInsets.only(bottom: 12),
-      padding: const EdgeInsets.symmetric(
-        horizontal: 14,
-        vertical: 4,
-      ),
+      padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 4),
       decoration: BoxDecoration(
         color: forestGreen.withValues(alpha: 0.06),
         borderRadius: BorderRadius.circular(12),
@@ -598,10 +551,7 @@ class _CheckoutScreenState extends State<CheckoutScreen> {
             children: [
               const Text(
                 'Subtotal',
-                style: TextStyle(
-                  fontSize: 12,
-                  color: muted,
-                ),
+                style: TextStyle(fontSize: 12, color: muted),
               ),
               Text(
                 _formatRupiah(subtotal),
@@ -643,11 +593,7 @@ class _CheckoutScreenState extends State<CheckoutScreen> {
     return Row(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        const Icon(
-          Icons.verified_user_outlined,
-          size: 18,
-          color: caramel,
-        ),
+        const Icon(Icons.verified_user_outlined, size: 18, color: caramel),
         const SizedBox(width: 10),
         Expanded(
           child: Text(

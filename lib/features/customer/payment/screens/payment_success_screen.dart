@@ -1,4 +1,3 @@
-﻿
 import 'package:flutter/material.dart';
 
 import '../../navigation/customer_navigation.dart';
@@ -6,10 +5,7 @@ import '../../navigation/customer_navigation.dart';
 class PaymentSuccessScreen extends StatelessWidget {
   final String paymentMethod;
 
-  const PaymentSuccessScreen({
-    super.key,
-    required this.paymentMethod,
-  });
+  const PaymentSuccessScreen({super.key, required this.paymentMethod});
 
   static const Color forestGreen = Color(0xFF032217);
   static const Color cream = Color(0xFFF9F9F7);
@@ -27,10 +23,7 @@ class PaymentSuccessScreen extends StatelessWidget {
         automaticallyImplyLeading: false,
         title: const Text(
           'Status Pembayaran',
-          style: TextStyle(
-            fontWeight: FontWeight.bold,
-            color: forestGreen,
-          ),
+          style: TextStyle(fontWeight: FontWeight.bold, color: forestGreen),
         ),
       ),
       body: SafeArea(
@@ -88,11 +81,7 @@ class PaymentSuccessScreen extends StatelessWidget {
                   child: Row(
                     mainAxisSize: MainAxisSize.min,
                     children: [
-                      const Icon(
-                        Icons.payment,
-                        color: caramel,
-                        size: 20,
-                      ),
+                      const Icon(Icons.payment, color: caramel, size: 20),
                       const SizedBox(width: 10),
                       Flexible(
                         child: Text(
@@ -119,11 +108,7 @@ class PaymentSuccessScreen extends StatelessWidget {
                   child: const Row(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
-                      Icon(
-                        Icons.info_outline,
-                        size: 18,
-                        color: caramel,
-                      ),
+                      Icon(Icons.info_outline, size: 18, color: caramel),
                       SizedBox(width: 10),
                       Expanded(
                         child: Text(
@@ -148,8 +133,7 @@ class PaymentSuccessScreen extends StatelessWidget {
                       Navigator.pushAndRemoveUntil(
                         context,
                         MaterialPageRoute(
-                          builder: (context) =>
-                              const CustomerNavigation(),
+                          builder: (context) => const CustomerNavigation(),
                         ),
                         (route) => false,
                       );
@@ -164,9 +148,7 @@ class PaymentSuccessScreen extends StatelessWidget {
                     ),
                     child: const Text(
                       'Kembali ke Beranda',
-                      style: TextStyle(
-                        fontWeight: FontWeight.bold,
-                      ),
+                      style: TextStyle(fontWeight: FontWeight.bold),
                     ),
                   ),
                 ),

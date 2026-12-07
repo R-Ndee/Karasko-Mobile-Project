@@ -1,44 +1,35 @@
-﻿
 import 'package:flutter/material.dart';
 import 'package:karasko_mobile_project/features/admin/orders/models/admin_order_data.dart';
 
 const _forest = Color(0xFF032217);
-const _paper = Color(0xFFF8F8F5);
 const _muted = Color(0xFF747C77);
 const _copper = Color(0xFF9A6034);
 const _outline = Color(0xFFE8E8E6);
 
 class AdminOrderCard extends StatelessWidget {
-  const AdminOrderCard({
-    super.key,
-    required this.order,
-    required this.onTap,
-  });
+  const AdminOrderCard({super.key, required this.order, required this.onTap});
 
   final AdminOrderData order;
   final VoidCallback onTap;
 
   Color get _statusColor => switch (order.status) {
-        AdminOrderStatus.newOrder => const Color(0xFFB36B25),
-        AdminOrderStatus.preparing => const Color(0xFF386C9B),
-        AdminOrderStatus.ready => const Color(0xFF36765D),
-        AdminOrderStatus.completed => _forest,
-        AdminOrderStatus.cancelled => const Color(0xFFB34B43),
-      };
+    AdminOrderStatus.newOrder => const Color(0xFFB36B25),
+    AdminOrderStatus.preparing => const Color(0xFF386C9B),
+    AdminOrderStatus.ready => const Color(0xFF36765D),
+    AdminOrderStatus.completed => _forest,
+    AdminOrderStatus.cancelled => const Color(0xFFB34B43),
+  };
 
   String get _statusLabel => switch (order.status) {
-        AdminOrderStatus.newOrder => 'Baru',
-        AdminOrderStatus.preparing => 'Diproses',
-        AdminOrderStatus.ready => 'Siap diambil',
-        AdminOrderStatus.completed => 'Selesai',
-        AdminOrderStatus.cancelled => 'Dibatalkan',
-      };
+    AdminOrderStatus.newOrder => 'Baru',
+    AdminOrderStatus.preparing => 'Diproses',
+    AdminOrderStatus.ready => 'Siap diambil',
+    AdminOrderStatus.completed => 'Selesai',
+    AdminOrderStatus.cancelled => 'Dibatalkan',
+  };
 
   int get _totalQuantity {
-    return order.items.fold(
-      0,
-      (total, item) => total + item.quantity,
-    );
+    return order.items.fold(0, (total, item) => total + item.quantity);
   }
 
   @override
@@ -124,10 +115,7 @@ class AdminOrderCard extends StatelessWidget {
                       maxLines: 1,
                       overflow: TextOverflow.ellipsis,
                       textAlign: TextAlign.end,
-                      style: const TextStyle(
-                        color: _muted,
-                        fontSize: 10,
-                      ),
+                      style: const TextStyle(color: _muted, fontSize: 10),
                     ),
                   ),
                 ],

@@ -1,4 +1,3 @@
-﻿
 import 'package:flutter/material.dart';
 
 import '../../../core/constants/themes/color_constants.dart';
@@ -79,11 +78,7 @@ class _AuthTextFieldState extends State<AuthTextField> {
               fontSize: 13,
               fontWeight: FontWeight.w400,
             ),
-            prefixIcon: Icon(
-              widget.icon,
-              color: muted,
-              size: 19,
-            ),
+            prefixIcon: Icon(widget.icon, color: muted, size: 19),
             prefixIconConstraints: const BoxConstraints(
               minWidth: 46,
               minHeight: 48,
@@ -123,17 +118,11 @@ class _AuthTextFieldState extends State<AuthTextField> {
             ),
             border: OutlineInputBorder(
               borderRadius: BorderRadius.circular(14),
-              borderSide: const BorderSide(
-                color: borderColor,
-                width: 1,
-              ),
+              borderSide: const BorderSide(color: borderColor, width: 1),
             ),
             enabledBorder: OutlineInputBorder(
               borderRadius: BorderRadius.circular(14),
-              borderSide: const BorderSide(
-                color: borderColor,
-                width: 1,
-              ),
+              borderSide: const BorderSide(color: borderColor, width: 1),
             ),
             focusedBorder: OutlineInputBorder(
               borderRadius: BorderRadius.circular(14),
@@ -144,17 +133,11 @@ class _AuthTextFieldState extends State<AuthTextField> {
             ),
             errorBorder: OutlineInputBorder(
               borderRadius: BorderRadius.circular(14),
-              borderSide: const BorderSide(
-                color: errorColor,
-                width: 1,
-              ),
+              borderSide: const BorderSide(color: errorColor, width: 1),
             ),
             focusedErrorBorder: OutlineInputBorder(
               borderRadius: BorderRadius.circular(14),
-              borderSide: const BorderSide(
-                color: errorColor,
-                width: 1.4,
-              ),
+              borderSide: const BorderSide(color: errorColor, width: 1.4),
             ),
           ),
         ),

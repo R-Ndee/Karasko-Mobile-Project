@@ -1,4 +1,3 @@
-
 import 'package:flutter/widgets.dart';
 
 class BaseSize {
@@ -62,9 +61,7 @@ class BasePadding {
     horizontal: BaseLayout.horizontalMargin,
   );
 
-  static const EdgeInsets card = EdgeInsets.all(
-    BaseLayout.cardPadding,
-  );
+  static const EdgeInsets card = EdgeInsets.all(BaseLayout.cardPadding);
 
   static const EdgeInsets section = EdgeInsets.symmetric(
     vertical: BaseSize.s16,

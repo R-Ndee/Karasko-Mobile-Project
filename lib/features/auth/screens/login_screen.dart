@@ -1,11 +1,11 @@
-﻿import 'package:flutter/material.dart';
+import 'package:flutter/material.dart';
 import 'package:karasko_mobile_project/features/admin/dashboard/screens/admin_dashboard_screen.dart';
-import 'package:karasko_mobile_project/features/customer/home/screens/home_screen.dart';
+import 'package:karasko_mobile_project/features/customer/navigation/customer_navigation.dart';
 import 'package:provider/provider.dart';
 
 import '../../../core/constants/themes/color_constants.dart';
-import '../../../models/product.dart';
-import '../../../providers/cart_provider.dart';
+import '../../../core/widgets/app_exit_guard.dart';
+import '../../../providers/auth_provider.dart';
 import '../widgets/auth_text_field.dart';
 import 'register_screen.dart';
 
@@ -30,37 +30,46 @@ class _LoginScreenState extends State<LoginScreen> {
     super.dispose();
   }
 
-  void _handleLogin() {
+  Future<void> _handleLogin() async {
     FocusScope.of(context).unfocus();
 
     if (!_formKey.currentState!.validate()) return;
 
     setState(() => _isLoading = true);
 
-    Future.delayed(const Duration(milliseconds: 700), () {
-      if (!mounted) return;
+    final authProvider = context.read<AuthProvider>();
+    final success = await authProvider.signIn(
+      email: _emailController.text.trim(),
+      password: _passwordController.text,
+    );
 
-      final cart = context.read<CartProvider>();
+    if (!mounted) return;
+    setState(() => _isLoading = false);
 
-      cart.clearCart();
-
-      const product = Product(
-        id: 'test-001',
-        name: 'Karasko Signature Coffee',
-        description: 'Premium coffee for your daily moment.',
-        price: 25000,
-        category: 'Coffee',
-      );
-
-      cart.addItem(product);
-      cart.addItem(product);
+    if (success) {
+      final isAdmin = authProvider.isAdmin;
+      final Widget targetScreen = isAdmin
+          ? const AdminDashboardScreen()
+          : const CustomerNavigation();
 
       Navigator.pushAndRemoveUntil(
         context,
-        MaterialPageRoute(builder: (_) => const AdminDashboardScreen()),
+        MaterialPageRoute(builder: (_) => targetScreen),
         (route) => false,
       );
-    });
+    } else {
+      final message =
+          authProvider.errorMessage ?? 'Gagal masuk. Silakan coba lagi.';
+      ScaffoldMessenger.of(context)
+        ..hideCurrentSnackBar()
+        ..showSnackBar(
+          SnackBar(
+            content: Text(message),
+            behavior: SnackBarBehavior.floating,
+            backgroundColor: const Color(0xFFB3261E),
+          ),
+        );
+    }
   }
 
   Widget _buildBrandSection() {
@@ -273,54 +282,57 @@ class _LoginScreenState extends State<LoginScreen> {
 
   @override
   Widget build(BuildContext context) {
-    return Scaffold(
-      backgroundColor: BaseColor.cream,
-      body: SafeArea(
-        child: LayoutBuilder(
-          builder: (context, constraints) {
-            final compact = constraints.maxHeight < 700;
+    return AppExitGuard(
+      child: Scaffold(
+        backgroundColor: BaseColor.cream,
+        body: SafeArea(
+          child: LayoutBuilder(
+            builder: (context, constraints) {
+              final compact = constraints.maxHeight < 700;
 
-            return SingleChildScrollView(
-              keyboardDismissBehavior: ScrollViewKeyboardDismissBehavior.onDrag,
-              child: Center(
-                child: ConstrainedBox(
-                  constraints: const BoxConstraints(maxWidth: 500),
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      _buildBrandSection(),
-                      Padding(
-                        padding: EdgeInsets.fromLTRB(
-                          28,
-                          compact ? 30 : 38,
-                          28,
-                          24,
-                        ),
-                        child: Column(
-                          children: [
-                            _buildLoginForm(),
-                            const SizedBox(height: 26),
-                            _buildRegisterLink(),
-                            const SizedBox(height: 30),
-                            const Text(
-                              'KARASKO  •  COFFEE & DAILY MOMENTS',
-                              textAlign: TextAlign.center,
-                              style: TextStyle(
-                                color: Color(0xFF92978F),
-                                fontSize: 9,
-                                letterSpacing: 1.1,
-                                fontWeight: FontWeight.w500,
+              return SingleChildScrollView(
+                keyboardDismissBehavior:
+                    ScrollViewKeyboardDismissBehavior.onDrag,
+                child: Center(
+                  child: ConstrainedBox(
+                    constraints: const BoxConstraints(maxWidth: 500),
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        _buildBrandSection(),
+                        Padding(
+                          padding: EdgeInsets.fromLTRB(
+                            28,
+                            compact ? 30 : 38,
+                            28,
+                            24,
+                          ),
+                          child: Column(
+                            children: [
+                              _buildLoginForm(),
+                              const SizedBox(height: 26),
+                              _buildRegisterLink(),
+                              const SizedBox(height: 30),
+                              const Text(
+                                'KARASKO  •  COFFEE & DAILY MOMENTS',
+                                textAlign: TextAlign.center,
+                                style: TextStyle(
+                                  color: Color(0xFF92978F),
+                                  fontSize: 9,
+                                  letterSpacing: 1.1,
+                                  fontWeight: FontWeight.w500,
+                                ),
                               ),
-                            ),
-                          ],
+                            ],
+                          ),
                         ),
-                      ),
-                    ],
+                      ],
+                    ),
                   ),
                 ),
-              ),
-            );
-          },
+              );
+            },
+          ),
         ),
       ),
     );

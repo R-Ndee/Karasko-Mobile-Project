@@ -1,0 +1,13 @@
+{
+  "name": "karasko-claims-sync",
+  "private": true,
+  "version": "1.0.0",
+  "description": "Sinkronisasi Firebase custom claims untuk integrasi Supabase Third-Party Auth.",
+  "scripts": {
+    "dry-run": "node sync_custom_claims.js --dry-run",
+    "sync": "node sync_custom_claims.js"
+  },
+  "dependencies": {
+    "firebase-admin": "^12.0.0"
+  }
+}

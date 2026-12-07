@@ -1,10 +1,9 @@
-﻿import 'package:flutter/material.dart';
-import 'package:karasko_mobile_project/features/customer/home/screens/home_screen.dart';
+import 'package:flutter/material.dart';
+import 'package:karasko_mobile_project/features/customer/navigation/customer_navigation.dart';
 import 'package:provider/provider.dart';
 
 import '../../../core/constants/themes/color_constants.dart';
-import '../../../models/product.dart';
-import '../../../providers/cart_provider.dart';
+import '../../../providers/auth_provider.dart';
 import '../widgets/auth_text_field.dart';
 
 class RegisterScreen extends StatefulWidget {
@@ -38,7 +37,7 @@ class _RegisterScreenState extends State<RegisterScreen> {
     super.dispose();
   }
 
-  void _handleRegister() {
+  Future<void> _handleRegister() async {
     FocusScope.of(context).unfocus();
 
     if (!_formKey.currentState!.validate()) return;
@@ -59,30 +58,38 @@ class _RegisterScreenState extends State<RegisterScreen> {
 
     setState(() => _isLoading = true);
 
-    Future.delayed(const Duration(milliseconds: 700), () {
-      if (!mounted) return;
+    final authProvider = context.read<AuthProvider>();
+    final success = await authProvider.register(
+      name: _nameController.text.trim(),
+      email: _emailController.text.trim(),
+      password: _passwordController.text,
+      phoneNumber: _phoneController.text.trim().isNotEmpty
+          ? _phoneController.text.trim()
+          : null,
+    );
 
-      final cart = context.read<CartProvider>();
+    if (!mounted) return;
+    setState(() => _isLoading = false);
 
-      cart.clearCart();
-
-      const product = Product(
-        id: 'test-001',
-        name: 'Karasko Signature Coffee',
-        description: 'Premium coffee for your daily moment.',
-        price: 25000,
-        category: 'Coffee',
-      );
-
-      cart.addItem(product);
-      cart.addItem(product);
-
+    if (success) {
       Navigator.pushAndRemoveUntil(
         context,
-        MaterialPageRoute(builder: (_) => const HomeScreen()),
+        MaterialPageRoute(builder: (_) => const CustomerNavigation()),
         (route) => false,
       );
-    });
+    } else {
+      final message =
+          authProvider.errorMessage ?? 'Gagal membuat akun. Silakan coba lagi.';
+      ScaffoldMessenger.of(context)
+        ..hideCurrentSnackBar()
+        ..showSnackBar(
+          SnackBar(
+            content: Text(message),
+            behavior: SnackBarBehavior.floating,
+            backgroundColor: const Color(0xFFB3261E),
+          ),
+        );
+    }
   }
 
   Widget _buildBrandHeader(bool compact) {

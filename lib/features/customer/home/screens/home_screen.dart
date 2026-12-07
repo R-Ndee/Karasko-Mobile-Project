@@ -1,10 +1,8 @@
-
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
-import 'package:karasko_mobile_project/features/admin/dashboard/screens/admin_dashboard_screen.dart';
-
 import '../../../../models/order_model.dart';
+import '../../../../providers/auth_provider.dart';
 import '../../../../providers/order_provider.dart';
 import '../../navigation/customer_navigation.dart';
 
@@ -12,11 +10,7 @@ class HomeScreen extends StatelessWidget {
   final bool showBottomNav;
   final ValueChanged<int>? onNavigate;
 
-  const HomeScreen({
-    super.key,
-    this.showBottomNav = true,
-    this.onNavigate,
-  });
+  const HomeScreen({super.key, this.showBottomNav = true, this.onNavigate});
 
   void _navigateTo(BuildContext context, int index) {
     if (onNavigate != null) {
@@ -27,15 +21,18 @@ class HomeScreen extends StatelessWidget {
     Navigator.pushReplacement(
       context,
       MaterialPageRoute(
-        builder: (_) => CustomerNavigation(
-          initialIndex: index,
-        ),
+        builder: (_) => CustomerNavigation(initialIndex: index),
       ),
     );
   }
 
   @override
   Widget build(BuildContext context) {
+    final userName = context.watch<AuthProvider>().user?.name.trim() ?? '';
+    final firstName = userName.isEmpty
+        ? 'Pelanggan'
+        : userName.split(RegExp(r'\s+')).first;
+
     return Scaffold(
       backgroundColor: const Color(0xFFF9F9F7),
       appBar: AppBar(
@@ -49,11 +46,7 @@ class HomeScreen extends StatelessWidget {
         titleSpacing: 20,
         title: Row(
           children: [
-            const Icon(
-              Icons.coffee_maker,
-              color: Color(0xFF032217),
-              size: 25,
-            ),
+            const Icon(Icons.coffee_maker, color: Color(0xFF032217), size: 25),
             const SizedBox(width: 8),
             Expanded(
               child: Column(
@@ -97,11 +90,7 @@ class HomeScreen extends StatelessWidget {
                   const SizedBox(height: 2),
                   const Row(
                     children: [
-                      Icon(
-                        Icons.circle,
-                        color: Color(0xFF68A987),
-                        size: 6,
-                      ),
+                      Icon(Icons.circle, color: Color(0xFF68A987), size: 6),
                       SizedBox(width: 5),
                       Flexible(
                         child: Text(
@@ -121,40 +110,8 @@ class HomeScreen extends StatelessWidget {
             ),
           ],
         ),
-        actions: [
+        actions: const [
           Padding(
-            padding: const EdgeInsets.only(right: 8),
-            child: TextButton.icon(
-              onPressed: () {
-                Navigator.push(
-                  context,
-                  MaterialPageRoute(
-                    builder: (_) => const AdminDashboardScreen(),
-                  ),
-                );
-              },
-              icon: const Icon(
-                Icons.storefront_outlined,
-                size: 17,
-              ),
-              label: const Text('Admin'),
-              style: TextButton.styleFrom(
-                foregroundColor: const Color(0xFF845326),
-                backgroundColor: const Color(0xFFEEEEEC),
-                padding: const EdgeInsets.symmetric(horizontal: 10),
-                minimumSize: const Size(0, 36),
-                tapTargetSize: MaterialTapTargetSize.shrinkWrap,
-                shape: RoundedRectangleBorder(
-                  borderRadius: BorderRadius.circular(999),
-                ),
-                textStyle: const TextStyle(
-                  fontSize: 11,
-                  fontWeight: FontWeight.w700,
-                ),
-              ),
-            ),
-          ),
-          const Padding(
             padding: EdgeInsets.only(right: 16),
             child: CircleAvatar(
               radius: 16,
@@ -173,7 +130,7 @@ class HomeScreen extends StatelessWidget {
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            _buildGreetingCard(),
+            _buildGreetingCard(firstName),
             const SizedBox(height: 20),
             _buildActiveOrderWidget(context),
             const SizedBox(height: 24),
@@ -203,7 +160,7 @@ class HomeScreen extends StatelessWidget {
     );
   }
 
-  Widget _buildGreetingCard() {
+  Widget _buildGreetingCard(String firstName) {
     return Container(
       width: double.infinity,
       clipBehavior: Clip.antiAlias,
@@ -249,10 +206,7 @@ class HomeScreen extends StatelessWidget {
             ),
           ),
           Padding(
-            padding: const EdgeInsets.symmetric(
-              horizontal: 20,
-              vertical: 22,
-            ),
+            padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 22),
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
@@ -280,11 +234,11 @@ class HomeScreen extends StatelessWidget {
                   ),
                 ),
                 const SizedBox(height: 18),
-                const SizedBox(
+                SizedBox(
                   width: 245,
                   child: Text(
-                    'Selamat Pagi,\nTrituwat',
-                    style: TextStyle(
+                    'Selamat Pagi,\n$firstName',
+                    style: const TextStyle(
                       color: Colors.white,
                       fontSize: 25,
                       fontWeight: FontWeight.w700,
@@ -316,9 +270,7 @@ class HomeScreen extends StatelessWidget {
   Widget _buildActiveOrderWidget(BuildContext context) {
     return Consumer<OrderProvider>(
       builder: (context, orderProvider, child) {
-        final activeOrder = _findLatestActiveOrder(
-          orderProvider.orders,
-        );
+        final activeOrder = _findLatestActiveOrder(orderProvider.orders);
 
         return Material(
           color: Colors.white,
@@ -326,19 +278,14 @@ class HomeScreen extends StatelessWidget {
           child: InkWell(
             borderRadius: BorderRadius.circular(16),
             onTap: () {
-              _navigateTo(
-                context,
-                activeOrder == null ? 1 : 3,
-              );
+              _navigateTo(context, activeOrder == null ? 1 : 3);
             },
             child: Container(
               width: double.infinity,
               padding: const EdgeInsets.all(16),
               decoration: BoxDecoration(
                 borderRadius: BorderRadius.circular(16),
-                border: Border.all(
-                  color: const Color(0xFFE8E8E6),
-                ),
+                border: Border.all(color: const Color(0xFFE8E8E6)),
               ),
               child: activeOrder == null
                   ? _buildEmptyOrderContent()
@@ -352,8 +299,7 @@ class HomeScreen extends StatelessWidget {
 
   OrderModel? _findLatestActiveOrder(List<OrderModel> orders) {
     for (final order in orders.reversed) {
-      if (order.status != 'Selesai' &&
-          order.status != 'Dibatalkan') {
+      if (order.status != 'Selesai' && order.status != 'Dibatalkan') {
         return order;
       }
     }
@@ -422,20 +368,14 @@ class HomeScreen extends StatelessWidget {
           ],
         ),
         const SizedBox(height: 16),
-        const Divider(
-          height: 1,
-          color: Color(0xFFE8E8E6),
-        ),
+        const Divider(height: 1, color: Color(0xFFE8E8E6)),
         const SizedBox(height: 12),
         const Row(
           mainAxisAlignment: MainAxisAlignment.spaceBetween,
           children: [
             Text(
               'Ingin menikmati kopi hari ini?',
-              style: TextStyle(
-                color: Color(0xFF727974),
-                fontSize: 11,
-              ),
+              style: TextStyle(color: Color(0xFF727974), fontSize: 11),
             ),
             Row(
               children: [
@@ -468,7 +408,7 @@ class HomeScreen extends StatelessWidget {
     );
 
     final firstProduct = order.items.isNotEmpty
-        ? order.items.first.product.name
+        ? order.items.first.productName
         : 'Pesanan Karasko';
 
     final additionalProducts = order.items.length - 1;
@@ -501,10 +441,7 @@ class HomeScreen extends StatelessWidget {
             ),
             Flexible(
               child: Container(
-                padding: const EdgeInsets.symmetric(
-                  horizontal: 9,
-                  vertical: 5,
-                ),
+                padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 5),
                 decoration: BoxDecoration(
                   color: statusPresentation.background,
                   borderRadius: BorderRadius.circular(20),
@@ -589,20 +526,14 @@ class HomeScreen extends StatelessWidget {
           ],
         ),
         const SizedBox(height: 16),
-        const Divider(
-          height: 1,
-          color: Color(0xFFE8E8E6),
-        ),
+        const Divider(height: 1, color: Color(0xFFE8E8E6)),
         const SizedBox(height: 12),
         const Row(
           mainAxisAlignment: MainAxisAlignment.spaceBetween,
           children: [
             Text(
               'Lihat perkembangan pesanan',
-              style: TextStyle(
-                color: Color(0xFF727974),
-                fontSize: 11,
-              ),
+              style: TextStyle(color: Color(0xFF727974), fontSize: 11),
             ),
             Row(
               children: [
@@ -638,25 +569,16 @@ class HomeScreen extends StatelessWidget {
         decoration: BoxDecoration(
           color: Colors.white,
           borderRadius: BorderRadius.circular(12),
-          border: Border.all(
-            color: const Color(0xFFE8E8E6),
-          ),
+          border: Border.all(color: const Color(0xFFE8E8E6)),
         ),
         child: const Row(
           children: [
-            Icon(
-              Icons.local_cafe_outlined,
-              color: Color(0xFF845326),
-              size: 20,
-            ),
+            Icon(Icons.local_cafe_outlined, color: Color(0xFF845326), size: 20),
             SizedBox(width: 10),
             Expanded(
               child: Text(
                 'Temukan kopi favoritmu di menu Karasko.',
-                style: TextStyle(
-                  color: Color(0xFF424844),
-                  fontSize: 12,
-                ),
+                style: TextStyle(color: Color(0xFF424844), fontSize: 12),
               ),
             ),
             Icon(

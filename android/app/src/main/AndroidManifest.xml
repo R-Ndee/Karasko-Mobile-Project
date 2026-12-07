@@ -1,4 +1,8 @@
 <manifest xmlns:android="http://schemas.android.com/apk/res/android">
+    <!-- Diperlukan untuk Firebase Authentication & Cloud Firestore.
+         Template Flutter hanya menambahkan izin ini pada manifest debug/profile,
+         sehingga tanpa entri di sini APK release tidak dapat mengakses jaringan. -->
+    <uses-permission android:name="android.permission.INTERNET"/>
     <application
         android:label="Karasko"
         android:name="${applicationName}"

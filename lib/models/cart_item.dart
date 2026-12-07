@@ -1,4 +1,3 @@
-﻿
 import 'product.dart';
 
 class CartItem {
@@ -14,7 +13,7 @@ class CartItem {
   CartItem({
     required this.product,
     this.quantity = 1,
-    this.size = 'Medium',
+    this.size = 'Regular',
     this.sizeVolumeMl = 350,
     this.sizeExtraPrice = 0,
     this.temperature = 'Iced',

@@ -1,4 +1,4 @@
-﻿import 'package:flutter/material.dart';
+import 'package:flutter/material.dart';
 
 class AdminNavigation extends StatelessWidget {
   const AdminNavigation({super.key});
@@ -6,9 +6,7 @@ class AdminNavigation extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return const Scaffold(
-      body: Center(
-        child: Text('Admin Navigation - Navigation'),
-      ),
+      body: Center(child: Text('Admin Navigation - Navigation')),
     );
   }
 }

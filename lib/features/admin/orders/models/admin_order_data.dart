@@ -1,11 +1,4 @@
-
-enum AdminOrderStatus {
-  newOrder,
-  preparing,
-  ready,
-  completed,
-  cancelled,
-}
+enum AdminOrderStatus { newOrder, preparing, ready, completed, cancelled }
 
 class AdminOrderLine {
   const AdminOrderLine({
@@ -52,9 +45,7 @@ class AdminOrderData {
 
   int get total => totalPrice;
 
-  AdminOrderData copyWith({
-    AdminOrderStatus? status,
-  }) {
+  AdminOrderData copyWith({AdminOrderStatus? status}) {
     return AdminOrderData(
       id: id,
       customerName: customerName,

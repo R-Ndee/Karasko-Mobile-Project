@@ -1,0 +1,186 @@
+rules_version = '2';
+
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    function isAuthenticated() {
+      return request.auth != null;
+    }
+
+    function isOwner(userId) {
+      return isAuthenticated() && request.auth.uid == userId;
+    }
+
+    // Otorisasi admin.
+    //
+    // Jalur utama tetap custom claim `admin: true` (paling murah, tanpa read tambahan).
+    // Fallback membaca field `role` pada dokumen users/{uid} karena project berjalan di
+    // Firebase Spark Plan: custom claim hanya dapat di-set melalui Admin SDK / Cloud
+    // Functions yang tidak tersedia pada plan ini. Tanpa fallback ini, admin selalu
+    // mendapat `permission-denied` meskipun UI sudah mengizinkannya masuk.
+    //
+    // Ini TIDAK melonggarkan keamanan: klien tidak dapat menaikkan `role` dirinya sendiri.
+    // `isValidUserCreate` mewajibkan role == 'customer' dan `isValidUserUpdate` hanya
+    // mengizinkan perubahan name/fullName/phoneNumber/phone, sehingga `role: 'admin'`
+    // hanya bisa di-set dari Firebase Console / Admin SDK.
+    //
+    // L-1: guard isAuthenticated() wajib lebih dulu. Tanpa itu, `request.auth.uid`
+    // pada request anonim dievaluasi sebagai error, dan `exists()`/`get()` berikutnya
+    // berjalan di luar konteks pengguna terautentikasi.
+    function isAdminByRole() {
+      return isAuthenticated()
+        && exists(/databases/$(database)/documents/users/$(request.auth.uid))
+        && get(/databases/$(database)/documents/users/$(request.auth.uid)).data.role == 'admin';
+    }
+
+    // Cek claim secara aman: token tanpa claim `admin` membuat akses langsung
+    // `request.auth.token.admin` menghasilkan evaluation error, sehingga
+    // keberadaan key diperiksa terlebih dahulu.
+    function hasAdminClaim() {
+      return isAuthenticated()
+        && 'admin' in request.auth.token
+        && request.auth.token.admin == true;
+    }
+
+    function isAdmin() {
+      return hasAdminClaim() || isAdminByRole();
+    }
+
+    function isValidUserCreate(userId) {
+      let data = request.resource.data;
+
+      return isOwner(userId)
+        && data.keys().hasOnly([
+          'uid', 'name', 'fullName', 'email',
+          'phoneNumber', 'phone', 'role', 'createdAt'
+        ])
+        && data.keys().hasAll([
+          'uid', 'name', 'email', 'role', 'createdAt'
+        ])
+        && data.uid == request.auth.uid
+        && request.auth.token.email != null
+        && data.email == request.auth.token.email
+        && data.role == 'customer'
+        && data.name is string
+        && (!('fullName' in data) || data.fullName is string)
+        && (!('phoneNumber' in data) || data.phoneNumber is string)
+        && (!('phone' in data) || data.phone is string)
+        && data.createdAt == request.time;
+    }
+
+    function isValidUserUpdate(userId) {
+      let data = request.resource.data;
+      let changed = data.diff(resource.data).affectedKeys();
+
+      return isOwner(userId)
+        && changed.hasOnly([
+          'name', 'fullName', 'phoneNumber', 'phone'
+        ])
+        // M-1: dokumen hasil update juga dibatasi pada daftar field yang eksplisit.
+        // `changed.hasOnly` sudah menolak penambahan field baru, tetapi `hasOnly`
+        // pada seluruh key membuat jaminan itu eksplisit dan menutup field lain
+        // seperti isAdmin/verified/permissions tanpa bergantung pada diff saja.
+        && data.keys().hasOnly([
+          'uid', 'name', 'fullName', 'email',
+          'phoneNumber', 'phone', 'role', 'createdAt'
+        ])
+        && data.keys().hasAll([
+          'uid', 'name', 'email', 'role', 'createdAt'
+        ])
+        && data.uid == resource.data.uid
+        && data.email == resource.data.email
+        && data.role == resource.data.role
+        && data.createdAt == resource.data.createdAt
+        && data.name is string
+        && (!('fullName' in data) || data.fullName is string)
+        && (!('phoneNumber' in data) || data.phoneNumber is string)
+        && (!('phone' in data) || data.phone is string);
+    }
+
+    // M-3: read dibatasi owner. Tidak ada fitur aplikasi yang membaca profil
+    // user lain: AuthService hanya membaca `users/{request.auth.uid}` untuk
+    // login/session, dan halaman admin memakai field pada dokumen `orders`
+    // (customerName), bukan dokumen `users` orang lain. Akses admin ke seluruh
+    // profil karena itu dihapus, bukan dipertahankan atas dasar asumsi.
+    match /users/{userId} {
+      allow read: if isOwner(userId);
+      allow create: if isValidUserCreate(userId);
+      allow update: if isValidUserUpdate(userId);
+      allow delete: if false;
+    }
+
+    match /products/{productId} {
+      allow read: if isAuthenticated();
+      allow create, update, delete: if isAdmin();
+    }
+
+    // ==========================================
+    // ORDERS COLLECTION
+    // ==========================================
+    // Keterbatasan Security Rules:
+    // Firestore Security Rules tidak dapat melakukan lookup dinamis dan kalkulasi agregat
+    // pada foreign collection (/products) untuk memverifikasi subtotal setiap item di dalam array
+    // tanpa backend tepercaya (Cloud Functions / server-side).
+    // Validasi harga dan ketersediaan dilakukan melalui client Firestore Transaction,
+    // sedangkan rules berikut memastikan otorisasi pemilik, schema dasar, status awal,
+    // dan alur transisi status yang valid oleh admin.
+
+    function isValidOrderCreate() {
+      let data = request.resource.data;
+
+      return isAuthenticated()
+        && data.customerId == request.auth.uid
+        && data.status == 'Diterima'
+        && data.paymentStatus == 'simulated'
+        && data.keys().hasAll([
+          'customerId', 'customerName', 'items', 'totalPrice',
+          'paymentMethod', 'paymentStatus', 'status', 'orderType',
+          'useEcoPackaging', 'orderNote', 'createdAt'
+        ])
+        && data.keys().hasOnly([
+          'customerId', 'customerName', 'items', 'totalPrice',
+          'paymentMethod', 'paymentStatus', 'status', 'orderType',
+          'useEcoPackaging', 'orderNote', 'createdAt'
+        ])
+        && data.customerId is string
+        && data.customerName is string
+        && data.items is list
+        && data.items.size() > 0
+        && data.totalPrice is int
+        && data.totalPrice > 0
+        && data.paymentMethod is string
+        && data.orderType is string
+        && data.useEcoPackaging is bool
+        && data.orderNote is string
+        && data.createdAt == request.time;
+    }
+
+    function isValidStatusTransition(oldStatus, newStatus) {
+      return (oldStatus == 'Diterima' && (newStatus == 'Disiapkan' || newStatus == 'Dibatalkan'))
+        || (oldStatus == 'Disiapkan' && (newStatus == 'Siap Ambil' || newStatus == 'Dibatalkan'))
+        || (oldStatus == 'Siap Ambil' && (newStatus == 'Selesai' || newStatus == 'Dibatalkan'));
+    }
+
+    function isValidOrderUpdate() {
+      let data = request.resource.data;
+      let oldData = resource.data;
+      let changed = data.diff(oldData).affectedKeys();
+
+      return changed.hasOnly(['status', 'updatedAt'])
+        && data.status is string
+        && data.updatedAt == request.time
+        && isValidStatusTransition(oldData.status, data.status);
+    }
+
+    match /orders/{orderId} {
+      allow read: if isAuthenticated() && (resource.data.customerId == request.auth.uid || isAdmin());
+      allow create: if isValidOrderCreate();
+      allow update: if isAdmin() && isValidOrderUpdate();
+      allow delete: if false;
+    }
+
+    match /{document=**} {
+      allow read, write: if false;
+    }
+  }
+}

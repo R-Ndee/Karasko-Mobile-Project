@@ -1,82 +1,154 @@
-﻿
+import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
-import '../../../../models/cart_item.dart';
+import '../../../../models/order_item.dart';
 import '../../../../models/order_model.dart';
+import '../../../../providers/auth_provider.dart';
 import '../../../../providers/order_provider.dart';
 
-class ActiveOrderScreen extends StatelessWidget {
-  const ActiveOrderScreen({super.key});
+class ActiveOrderScreen extends StatefulWidget {
+  /// Menaikkan nilainya meminta halaman ini membuka tab Riwayat.
+  final ValueListenable<int>? historyRequest;
+
+  const ActiveOrderScreen({super.key, this.historyRequest});
+
+  @override
+  State<ActiveOrderScreen> createState() => _ActiveOrderScreenState();
+}
+
+class _ActiveOrderScreenState extends State<ActiveOrderScreen>
+    with SingleTickerProviderStateMixin {
+  late final TabController _tabController;
+
+  @override
+  void initState() {
+    super.initState();
+    _tabController = TabController(length: 2, vsync: this);
+    widget.historyRequest?.addListener(_openHistoryTab);
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (mounted) {
+        final user = context.read<AuthProvider>().user;
+        if (user != null) {
+          context.read<OrderProvider>().initCustomerOrders(user.uid);
+        }
+      }
+    });
+  }
+
+  void _openHistoryTab() {
+    if (!mounted) return;
+    _tabController.animateTo(1);
+  }
+
+  @override
+  void dispose() {
+    widget.historyRequest?.removeListener(_openHistoryTab);
+    _tabController.dispose();
+    super.dispose();
+  }
 
   @override
   Widget build(BuildContext context) {
-    return DefaultTabController(
-      length: 2,
-      child: Scaffold(
+    return Scaffold(
+      backgroundColor: const Color(0xFFF9F9F7),
+      appBar: AppBar(
         backgroundColor: const Color(0xFFF9F9F7),
-        appBar: AppBar(
-          backgroundColor: const Color(0xFFF9F9F7),
-          foregroundColor: const Color(0xFF1A1C1B),
-          elevation: 0,
-          centerTitle: false,
-          title: const Text(
-            'Pesanan',
-            style: TextStyle(
-              fontSize: 22,
-              fontWeight: FontWeight.w700,
-              color: Color(0xFF1A1C1B),
-            ),
-          ),
-          bottom: const TabBar(
-            labelColor: Color(0xFF032217),
-            unselectedLabelColor: Color(0xFF727974),
-            indicatorColor: Color(0xFF032217),
-            indicatorWeight: 3,
-            labelStyle: TextStyle(
-              fontSize: 14,
-              fontWeight: FontWeight.w700,
-            ),
-            unselectedLabelStyle: TextStyle(
-              fontSize: 14,
-              fontWeight: FontWeight.w500,
-            ),
-            tabs: [
-              Tab(text: 'Aktif'),
-              Tab(text: 'Riwayat'),
-            ],
+        foregroundColor: const Color(0xFF1A1C1B),
+        elevation: 0,
+        centerTitle: false,
+        title: const Text(
+          'Pesanan',
+          style: TextStyle(
+            fontSize: 22,
+            fontWeight: FontWeight.w700,
+            color: Color(0xFF1A1C1B),
           ),
         ),
-        body: Consumer<OrderProvider>(
-          builder: (context, orderProvider, child) {
-            final allOrders = orderProvider.orders.reversed.toList();
-
-            final activeOrders = allOrders.where((order) {
-              return order.status != 'Selesai' &&
-                  order.status != 'Dibatalkan';
-            }).toList();
-
-            final historyOrders = allOrders.where((order) {
-              return order.status == 'Selesai' ||
-                  order.status == 'Dibatalkan';
-            }).toList();
-
-            return TabBarView(
-              children: [
-                _buildOrderList(
-                  context,
-                  activeOrders,
-                  isHistory: false,
-                ),
-                _buildOrderList(
-                  context,
-                  historyOrders,
-                  isHistory: true,
-                ),
-              ],
+        bottom: TabBar(
+          controller: _tabController,
+          labelColor: const Color(0xFF032217),
+          unselectedLabelColor: Color(0xFF727974),
+          indicatorColor: Color(0xFF032217),
+          indicatorWeight: 3,
+          labelStyle: const TextStyle(
+            fontSize: 14,
+            fontWeight: FontWeight.w700,
+          ),
+          unselectedLabelStyle: const TextStyle(
+            fontSize: 14,
+            fontWeight: FontWeight.w500,
+          ),
+          tabs: const [
+            Tab(text: 'Aktif'),
+            Tab(text: 'Riwayat'),
+          ],
+        ),
+      ),
+      body: Consumer<OrderProvider>(
+        builder: (context, orderProvider, child) {
+          if (orderProvider.isLoading && orderProvider.orders.isEmpty) {
+            return const Center(
+              child: CircularProgressIndicator(color: Color(0xFF032217)),
             );
-          },
-        ),
+          }
+
+          if (orderProvider.errorMessage != null &&
+              orderProvider.orders.isEmpty) {
+            return Center(
+              child: Padding(
+                padding: const EdgeInsets.all(24),
+                child: Column(
+                  mainAxisAlignment: MainAxisAlignment.center,
+                  children: [
+                    const Icon(
+                      Icons.error_outline_rounded,
+                      size: 48,
+                      color: Color(0xFFB3261E),
+                    ),
+                    const SizedBox(height: 16),
+                    Text(
+                      orderProvider.errorMessage!,
+                      textAlign: TextAlign.center,
+                      style: const TextStyle(
+                        color: Color(0xFF727974),
+                        fontSize: 13,
+                      ),
+                    ),
+                    const SizedBox(height: 16),
+                    TextButton(
+                      onPressed: () {
+                        final user = context.read<AuthProvider>().user;
+                        if (user != null) {
+                          orderProvider.initCustomerOrders(user.uid);
+                        }
+                      },
+                      child: const Text('Coba Lagi'),
+                    ),
+                  ],
+                ),
+              ),
+            );
+          }
+
+          final allOrders = orderProvider.orders.reversed.toList();
+
+          final activeOrders = allOrders.where((order) {
+            return order.status != 'Selesai' && order.status != 'Dibatalkan';
+          }).toList();
+
+          final historyOrders = allOrders.where((order) {
+            return order.status == 'Selesai' || order.status == 'Dibatalkan';
+          }).toList();
+
+          return TabBarView(
+            controller: _tabController,
+            children: [
+              _buildOrderList(context, activeOrders, isHistory: false),
+              _buildOrderList(context, historyOrders, isHistory: true),
+            ],
+          );
+        },
       ),
     );
   }
@@ -93,8 +165,7 @@ class ActiveOrderScreen extends StatelessWidget {
     return ListView.separated(
       padding: const EdgeInsets.fromLTRB(20, 20, 20, 28),
       itemCount: orders.length,
-      separatorBuilder: (context, index) =>
-          const SizedBox(height: 16),
+      separatorBuilder: (context, index) => const SizedBox(height: 16),
       itemBuilder: (context, index) {
         return _buildOrderCard(context, orders[index]);
       },
@@ -116,18 +187,14 @@ class ActiveOrderScreen extends StatelessWidget {
                 borderRadius: BorderRadius.circular(28),
               ),
               child: Icon(
-                isHistory
-                    ? Icons.receipt_long_outlined
-                    : Icons.coffee_outlined,
+                isHistory ? Icons.receipt_long_outlined : Icons.coffee_outlined,
                 size: 38,
                 color: const Color(0xFF727974),
               ),
             ),
             const SizedBox(height: 20),
             Text(
-              isHistory
-                  ? 'Belum Ada Riwayat'
-                  : 'Belum Ada Pesanan Aktif',
+              isHistory ? 'Belum Ada Riwayat' : 'Belum Ada Pesanan Aktif',
               textAlign: TextAlign.center,
               style: const TextStyle(
                 fontSize: 18,
@@ -161,9 +228,7 @@ class ActiveOrderScreen extends StatelessWidget {
       decoration: BoxDecoration(
         color: Colors.white,
         borderRadius: BorderRadius.circular(18),
-        border: Border.all(
-          color: const Color(0xFFE8E8E6),
-        ),
+        border: Border.all(color: const Color(0xFFE8E8E6)),
       ),
       child: Padding(
         padding: const EdgeInsets.all(16),
@@ -224,17 +289,13 @@ class ActiveOrderScreen extends StatelessWidget {
               SizedBox(
                 width: double.infinity,
                 child: OutlinedButton.icon(
-                  onPressed: () => _showOrderCode(
-                    context: context,
-                    order: order,
-                  ),
+                  onPressed: () =>
+                      _showOrderCode(context: context, order: order),
                   icon: const Icon(Icons.qr_code_2, size: 19),
                   label: const Text('Tunjukkan Kode Pesanan'),
                   style: OutlinedButton.styleFrom(
                     foregroundColor: const Color(0xFF032217),
-                    side: const BorderSide(
-                      color: Color(0xFF032217),
-                    ),
+                    side: const BorderSide(color: Color(0xFF032217)),
                     padding: const EdgeInsets.symmetric(vertical: 13),
                     shape: RoundedRectangleBorder(
                       borderRadius: BorderRadius.circular(12),
@@ -274,10 +335,7 @@ class ActiveOrderScreen extends StatelessWidget {
               const SizedBox(height: 5),
               Text(
                 '${_formatDate(date)} • ${_formatTime(date)}',
-                style: const TextStyle(
-                  fontSize: 12,
-                  color: Color(0xFF727974),
-                ),
+                style: const TextStyle(fontSize: 12, color: Color(0xFF727974)),
               ),
             ],
           ),
@@ -292,10 +350,7 @@ class ActiveOrderScreen extends StatelessWidget {
     final color = _getStatusColor(status);
 
     return Container(
-      padding: const EdgeInsets.symmetric(
-        horizontal: 10,
-        vertical: 7,
-      ),
+      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 7),
       decoration: BoxDecoration(
         color: color.withValues(alpha: 0.10),
         borderRadius: BorderRadius.circular(20),
@@ -312,12 +367,7 @@ class ActiveOrderScreen extends StatelessWidget {
   }
 
   Widget _buildOrderProgress(String status) {
-    const steps = [
-      'Diterima',
-      'Disiapkan',
-      'Siap Ambil',
-      'Selesai',
-    ];
+    const steps = ['Diterima', 'Disiapkan', 'Siap Ambil', 'Selesai'];
 
     final currentStep = _getStatusStep(status);
 
@@ -347,9 +397,7 @@ class ActiveOrderScreen extends StatelessWidget {
                                 : const Color(0xFFEEEEEC),
                           ),
                           child: Icon(
-                            isCompleted
-                                ? Icons.check
-                                : Icons.circle,
+                            isCompleted ? Icons.check : Icons.circle,
                             size: isCompleted ? 15 : 7,
                             color: isCompleted
                                 ? Colors.white
@@ -377,9 +425,7 @@ class ActiveOrderScreen extends StatelessWidget {
                     Expanded(
                       child: Container(
                         height: 2,
-                        margin: const EdgeInsets.only(
-                          bottom: 22,
-                        ),
+                        margin: const EdgeInsets.only(bottom: 22),
                         color: index < currentStep
                             ? const Color(0xFF032217)
                             : const Color(0xFFE8E8E6),
@@ -404,11 +450,7 @@ class ActiveOrderScreen extends StatelessWidget {
       ),
       child: const Row(
         children: [
-          Icon(
-            Icons.cancel_outlined,
-            color: Color(0xFFB3261E),
-            size: 20,
-          ),
+          Icon(Icons.cancel_outlined, color: Color(0xFFB3261E), size: 20),
           SizedBox(width: 10),
           Expanded(
             child: Text(
@@ -425,7 +467,7 @@ class ActiveOrderScreen extends StatelessWidget {
     );
   }
 
-  Widget _buildOrderItem(CartItem item) {
+  Widget _buildOrderItem(OrderItem item) {
     final customization = [
       item.size,
       '${item.sizeVolumeMl} ml',
@@ -458,7 +500,7 @@ class ActiveOrderScreen extends StatelessWidget {
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
                 Text(
-                  item.product.name,
+                  item.productName,
                   style: const TextStyle(
                     fontSize: 13,
                     fontWeight: FontWeight.w700,
@@ -519,10 +561,7 @@ class ActiveOrderScreen extends StatelessWidget {
           Expanded(
             child: Text(
               label,
-              style: const TextStyle(
-                fontSize: 12,
-                color: Color(0xFF727974),
-              ),
+              style: const TextStyle(fontSize: 12, color: Color(0xFF727974)),
             ),
           ),
           const SizedBox(width: 12),
@@ -559,11 +598,7 @@ class ActiveOrderScreen extends StatelessWidget {
             child: Column(
               mainAxisSize: MainAxisSize.min,
               children: [
-                const Icon(
-                  Icons.qr_code_2,
-                  size: 76,
-                  color: Color(0xFF032217),
-                ),
+                const Icon(Icons.qr_code_2, size: 76, color: Color(0xFF032217)),
                 const SizedBox(height: 16),
                 const Text(
                   'Kode Pesanan',
